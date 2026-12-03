@@ -8,79 +8,15 @@ let
     ${lib.getExe pkgs.zoxide} init nushell > "$out/share/nushell/vendor/autoload/zoxide.nu"
   '';
 
-  # Launch the same dev-shell environment that Herdr used, keeping the caller's cwd.
-  devShell = pkgs.writeShellScript "zellij-dev-shell" ''
-    shellFile="$HOME/base-nix/shells/dev/shell.nix"
-    if [[ ! -f "$shellFile" ]]; then
-      echo "zellij: missing dev shell: $shellFile" >&2
-      exit 1
-    fi
-
-    # Keep POSIX -c/-ic/-lic compatibility when a caller invokes $SHELL -c ...
-    command='exec ${lib.getExe pkgs.nushell} --login'
-    for arg in "$@"; do
-      if [[ "$arg" == -*c* ]]; then
-        printf -v command 'exec %q ' '${pkgs.bashInteractive}/bin/bash'
-        printf -v args '%q ' "$@"
-        command+="$args"
-        break
-      fi
-    done
-    exec ${pkgs.nix}/bin/nix-shell "$shellFile" --run "$command"
-  '';
-
-  zellijLauncher = pkgs.writeShellScript "zellij-dev-launcher" ''
-    export SHELL=${devShell}
-
-    if [[ $# -eq 0 ]]; then
-      exec ${pkgs.zellij}/bin/zellij options --default-shell ${devShell}
-    fi
-
-    if [[ "$1" == "terminal" ]]; then
-      shift
-      for arg in "$@"; do
-        if [[ "$arg" == "-h" || "$arg" == "--help" || "$arg" == "-V" || "$arg" == "--version" || "$arg" == "options" || "$arg" == "help" || "$arg" == "-e" || "$arg" == "--" ]]; then
-          exec ${pkgs.zellij}/bin/zellij terminal "$@"
-        fi
-      done
-      exec ${pkgs.zellij}/bin/zellij terminal "$@" options --default-shell ${devShell}
-    fi
-
-    for arg in "$@"; do
-      if [[ "$arg" == "-h" || "$arg" == "--help" || "$arg" == "-V" || "$arg" == "--version" || "$arg" == "options" || "$arg" == "help" ]]; then
-        exec ${pkgs.zellij}/bin/zellij "$@"
-      fi
-    done
-
-    case "$1" in
-      setup|web|action|ac|list-sessions|ls|list-aliases|la|kill-session|k|delete-session|d|kill-all-sessions|ka|delete-all-sessions|da|run|r|plugin|p|edit|e|pipe|subscribe|prompt|watch|w)
-        exec ${pkgs.zellij}/bin/zellij "$@"
-        ;;
-      *)
-        exec ${pkgs.zellij}/bin/zellij "$@" options --default-shell ${devShell}
-        ;;
-    esac
-  '';
-
-  zellijApp = pkgs.symlinkJoin {
-    name = "zellij-dev";
-    paths = [ pkgs.zellij ];
-    nativeBuildInputs = [ pkgs.makeWrapper ];
-    postBuild = ''
-      rm -f "$out/bin/zellij" "$out/bin/zellij-terminal"
-      makeWrapper ${zellijLauncher} "$out/bin/zellij"
-      makeWrapper ${zellijLauncher} "$out/bin/zellij-terminal" --add-flags "terminal"
-    '';
-  };
-
   # Precompute the full compiler, linker, pkg-config and tool environment from
   # shells/dev/shell.nix (odin, ols, just, rustup/cargo, uv, gcc, binutils,
-  # raylib, raygui, curl, sqlite, openssl, etc.) so VS Code, its extensions,
-  # integrated terminals and tasks see the nix-shell without running Electron
-  # inside a transient nix-shell TMPDIR.
+  # raylib, raygui, curl, sqlite, openssl, etc.) at NixOS build time so Zellij
+  # terminals/panes launch without running `nix-shell` every time, and VS Code,
+  # its extensions, integrated terminals and tasks share the exact same env
+  # without running Electron inside a transient `nix-shell` TMPDIR.
   devShellDrv = import ../../shells/dev/shell.nix { inherit pkgs; };
 
-  vscodeDevEnv = pkgs.runCommand "vscode-dev-env.sh" {
+  devShellEnv = pkgs.runCommand "dev-shell-env.sh" {
     inherit (devShellDrv) nativeBuildInputs buildInputs;
   } ''
     cleanPath=""
@@ -132,14 +68,75 @@ let
     } > "$out"
   '';
 
+  # Launch the precomputed dev-shell environment, keeping the caller's cwd.
+  devShell = pkgs.writeShellScript "zellij-dev-shell" ''
+    if [[ -r /etc/dev-shell-env.sh ]]; then
+      source /etc/dev-shell-env.sh
+    else
+      source ${devShellEnv}
+    fi
+
+    # Keep POSIX -c/-ic/-lic compatibility when a caller invokes $SHELL -c ...
+    for arg in "$@"; do
+      if [[ "$arg" == -*c* ]]; then
+        exec ${pkgs.bashInteractive}/bin/bash "$@"
+      fi
+    done
+    exec ${lib.getExe pkgs.nushell} --login
+  '';
+
+  zellijLauncher = pkgs.writeShellScript "zellij-dev-launcher" ''
+    export SHELL=${devShell}
+
+    if [[ $# -eq 0 ]]; then
+      exec ${pkgs.zellij}/bin/zellij options --default-shell ${devShell}
+    fi
+
+    if [[ "$1" == "terminal" ]]; then
+      shift
+      for arg in "$@"; do
+        if [[ "$arg" == "-h" || "$arg" == "--help" || "$arg" == "-V" || "$arg" == "--version" || "$arg" == "options" || "$arg" == "help" || "$arg" == "-e" || "$arg" == "--" ]]; then
+          exec ${pkgs.zellij}/bin/zellij terminal "$@"
+        fi
+      done
+      exec ${pkgs.zellij}/bin/zellij terminal "$@" options --default-shell ${devShell}
+    fi
+
+    for arg in "$@"; do
+      if [[ "$arg" == "-h" || "$arg" == "--help" || "$arg" == "-V" || "$arg" == "--version" || "$arg" == "options" || "$arg" == "help" ]]; then
+        exec ${pkgs.zellij}/bin/zellij "$@"
+      fi
+    done
+
+    case "$1" in
+      setup|web|action|ac|list-sessions|ls|list-aliases|la|kill-session|k|delete-session|d|kill-all-sessions|ka|delete-all-sessions|da|run|r|plugin|p|edit|e|pipe|subscribe|prompt|watch|w)
+        exec ${pkgs.zellij}/bin/zellij "$@"
+        ;;
+      *)
+        exec ${pkgs.zellij}/bin/zellij "$@" options --default-shell ${devShell}
+        ;;
+    esac
+  '';
+
+  zellijApp = pkgs.symlinkJoin {
+    name = "zellij-dev";
+    paths = [ pkgs.zellij ];
+    nativeBuildInputs = [ pkgs.makeWrapper ];
+    postBuild = ''
+      rm -f "$out/bin/zellij" "$out/bin/zellij-terminal"
+      makeWrapper ${zellijLauncher} "$out/bin/zellij"
+      makeWrapper ${zellijLauncher} "$out/bin/zellij-terminal" --add-flags "terminal"
+    '';
+  };
+
   vscodeDev = pkgs.symlinkJoin {
     name = "vscode-dev";
     paths = [ pkgs.vscode ];
     nativeBuildInputs = [ pkgs.makeWrapper ];
     postBuild = ''
       wrapProgram "$out/bin/code" \
-        --run "if [[ -r /etc/vscode-dev-env.sh ]]; then source /etc/vscode-dev-env.sh; else source ${vscodeDevEnv}; fi" \
-        --set BASH_ENV "/etc/vscode-dev-env.sh"
+        --run "if [[ -r /etc/dev-shell-env.sh ]]; then source /etc/dev-shell-env.sh; else source ${devShellEnv}; fi" \
+        --set BASH_ENV "/etc/dev-shell-env.sh"
     '';
   };
 in
@@ -150,11 +147,11 @@ in
     enableZshIntegration = true;
   };
 
-  environment.etc."vscode-dev-env.sh".source = vscodeDevEnv;
+  environment.etc."dev-shell-env.sh".source = devShellEnv;
 
   programs.bash.interactiveShellInit = ''
-    if [[ -n "''${VSCODE_INJECTION:-}" || "''${TERM_PROGRAM:-}" == "vscode" ]] && [[ -r /etc/vscode-dev-env.sh ]]; then
-      source /etc/vscode-dev-env.sh
+    if [[ -n "''${VSCODE_INJECTION:-}" || "''${TERM_PROGRAM:-}" == "vscode" ]] && [[ -r /etc/dev-shell-env.sh ]]; then
+      source /etc/dev-shell-env.sh
     fi
   '';
 
