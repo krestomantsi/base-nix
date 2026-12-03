@@ -14,9 +14,9 @@ No flake files, no lockfile.
 | `raspberry` | `hosts/raspberry/` — Raspberry Pi 5 (`aarch64-linux`), minimal Sway + app host (`yggdrasil`, `rust_repo`, Tailscale) | `~/base-nix/hosts/raspberry/rebuild.sh` |
 
 All host configurations import `hosts/common/cli.nix`: it installs
-`pi-coding-agent` system-wide (run `pi`) and disables Nushell's welcome banner,
-including its first-commit age and startup-time display. Older channels without
-pi use the same pinned nixpkgs revision as `shells/pi/shell.nix`.
+`oh-my-pi` (`omp`, packaged in `hosts/common/omp.nix`) system-wide and disables
+Nushell's welcome banner, including its first-commit age and startup-time
+display.
 These changes take effect after rebuilding; open a new terminal afterwards.
 
 ## How a host is built
@@ -69,9 +69,9 @@ or placeholder disk UUIDs. Builds/dry runs can still evaluate a template.
 - `hosts/framework/diagnose.sh` — build fresh unstable through `rebuild.sh build` (no activation/boot changes), print only the failing derivation(s), keyword matches and `df -h / /nix`.
 - `hosts/raspberry/bootloader-extlinux.nix` — imported by `hosts/raspberry/default.nix` **only when `/sys/firmware/efi` is missing**; switches from `systemd-boot` (Pi 5 UEFI) to `generic-extlinux-compatible` (U-Boot / standard NixOS ARM64 SD image).
 - `hosts/raspberry/services/yggdrasil.nix` — declarative `yggdrasil` service + daily backup timer imported by `hosts/raspberry/configuration.nix` (with `ConditionPathExists` so first boot succeeds before the binary is built).
-- `shells/dev/shell.nix` — **one dev shell with Odin (`odin` + `ols`), Rust (`rustup`) and Python (`uv`)**, plus `nvim`/`tree-sitter`/`ripgrep`/`fd` for the herdr-app + nvim workflow.
+- `shells/dev/shell.nix` — **one dev shell with Odin (`odin` + `ols`), Rust (`rustup`) and Python (`uv`)**, plus `nvim`/`tree-sitter`/`ripgrep`/`fd` for the Zellij + nvim workflow.
 - `shells/rust_repo/shell.nix`, `shells/yggdrasil/shell.nix` — dev shells, copy/symlink into the repos.
-- `shells/pi/shell.nix` — a shell with a current `pi`, independent of the channel (pinned tarball).
+- `shells/omp/shell.nix` — a shell with `oh-my-pi` (`omp`).
 
 ```sh
 # dev shells
@@ -80,13 +80,13 @@ cp ~/base-nix/shells/rust_repo/shell.nix ~/rust_repo/
 cp ~/base-nix/shells/yggdrasil/shell.nix ~/yggdrasil/
 cd ~/rust_repo && nix-shell
 cd ~/yggdrasil && nix-shell
-nix-shell ~/base-nix/shells/pi/shell.nix --run "pi --version"
+nix-shell ~/base-nix/shells/omp/shell.nix --run "omp --version"
 ```
 
 ## The laptop host
 
 Same shape as the framework host. Same 26.05 option names, `nix-ld` libraries
-for prebuilt GUI apps (herdr-app), `EDITOR`/`VISUAL`/`GIT_EDITOR=nvim`, skipped
+for prebuilt GUI apps, `EDITOR`/`VISUAL`/`GIT_EDITOR=nvim`, skipped
 `doc` outputs, Docker/libvirt, Steam + gamemode, zram, `fwupd`. Both hosts use
 a shared VS Code wrapper adds `rustup`/`cargo`, `odin`/`ols` and `uv` to Code's
 `PATH` for GUI launches, extensions and integrated terminals (without running
@@ -327,12 +327,12 @@ rustup target add wasm32-unknown-unknown
 - `environment.extraOutputsToInstall` is forced to `[ "man" "info" ]`: skip
   large or uncached `doc` outputs, which previously broke builds with
   `python3.12-doc` (sphinx/docutils).
-- Both hosts use the shared `hosts/common/dev-terminal.nix` VS Code wrapper:
-  the underlying `vscode` stays unmodified (cached on current unstable), while
-  `code` gets the same Rust/Odin/uv binaries on `PATH` as Herdr's dev shell.
+- Both hosts use the shared `hosts/common/dev-terminal.nix` Zellij + VS Code
+  wrappers: `zellij` / `zellij-terminal` launch `shells/dev/shell.nix` with
+  Nushell, and `code` gets the same Rust/Odin/uv binaries on `PATH`.
 - `microsoft-edge` is dropped: its build fails and is not in the binary cache.
 - Editor/multiplexer: `EDITOR`/`VISUAL`/`GIT_EDITOR` are set to `nvim`, and the
-  `programs.nix-ld` library list carries what prebuilt apps (`herdr-app`)
+  `programs.nix-ld` library list carries what prebuilt GUI apps
   dlopen: X11/xcb(+keysyms/wm)/xkbcommon, Wayland, vulkan, mesa/libGL, DRM/GBM,
   ALSA/PulseAudio, libnotify and fonts. `tree-sitter` is installed for
   nvim-treesitter.

@@ -16,7 +16,7 @@
 #                              works because the host enables programs.nix-ld
 #
 # Editor/multiplexer: nvim (with nvim-treesitter -> tree-sitter CLI) is in the
-# shell, so `nvim` inside herdr-app uses the same version as the system one.
+# shell, so `nvim` inside Zellij uses the same version as the system one.
 #
 # Toolchain versions come from <nixpkgs> (your channel, or the host's pinned
 # nixpkgs when you run this on the Framework host). Use `--pure` if you want

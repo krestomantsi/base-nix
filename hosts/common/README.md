@@ -5,13 +5,15 @@
 - Zoxide is initialized in interactive Bash and Zsh, and through Nushell's
   vendor autoload directory. Use `z <directory>` or `zi` (fzf is installed by
   both hosts). Your existing Nushell configuration is not overwritten.
-- `herdr-desktop` supplies the `herdr-app` binary and GNOME launcher;
-  `herdr-core` supplies `hc`. Both are managed by Nix, not an upstream installer.
-- The wrapped `herdr-app` sets its own `SHELL` to a dev-shell launcher. New
-  local terminals run `nix-shell "$HOME/base-nix/shells/dev/shell.nix"` and then
-  interactive Nushell, keeping the directory selected in Herdr. Agent `-c`
-  commands use Bash inside the same dev environment for POSIX compatibility.
-  Other terminal apps and your default login shell are unchanged.
+- `zellij` supplies both the `zellij` CLI multiplexer and the
+  `zellij terminal` / `zellij-terminal` GUI terminal (with desktop entry).
+- The wrapped `zellij` / `zellij-terminal` sets `SHELL` and passes
+  `options --default-shell <devShell>` to a dev-shell launcher (even if
+  `~/.config/zellij/config.kdl` sets `default_shell`). New local panes run
+  `nix-shell "$HOME/base-nix/shells/dev/shell.nix"` and then interactive Nushell,
+  keeping the caller's working directory. POSIX `-c`/`-ic`/`-lic` invocations
+  use Bash inside the same dev environment. Other terminal apps and your
+  default login shell are unchanged.
 - VS Code's `code` launcher, integrated terminals and tasks receive the full
   `shells/dev/shell.nix` environment (`rustup`/`cargo`, `odin`, `ols`, `just`,
   `uv`, `python312`, `gcc`/`cc`, `binutils`, `pkg-config`, `cmake`, `gnumake`,
@@ -24,12 +26,11 @@
   toolchain with `rustup default stable` if you have not already.
 
 Apply on each machine with its `hosts/<host>/rebuild.sh`, then open a new
-terminal for zoxide. Quit any already-running VS Code and Herdr apps before
-relaunching them (existing Code windows keep their old environment).
-Existing persistent core sessions/terminals may retain their old shell or
-configuration; stop/restart those sessions when switching to this setup.
+terminal for zoxide. Quit any already-running VS Code and Zellij sessions/windows
+before relaunching them (existing Code windows and running Zellij server
+sessions keep their old environment/options).
 Remote terminals use the remote machine's environment and are not changed.
 
 The checkout must exist at `~/base-nix`. The first dev terminal can take time
-while Nix downloads/builds the development tools. Inside a new Herdr terminal,
+while Nix downloads/builds the development tools. Inside a new Zellij terminal,
 check `$env.IN_NIX_SHELL`, `which odin`, `which uv`, and `which rustup`.

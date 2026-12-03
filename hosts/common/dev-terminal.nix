@@ -8,17 +8,15 @@ let
     ${lib.getExe pkgs.zoxide} init nushell > "$out/share/nushell/vendor/autoload/zoxide.nu"
   '';
 
-  # Herdr uses $SHELL for local terminals and for agent command wrappers.
-  # Keep the cwd selected by Herdr; nix-shell does not cd to the Nix file.
-  devShell = pkgs.writeShellScript "herdr-dev-shell" ''
+  # Launch the same dev-shell environment that Herdr used, keeping the caller's cwd.
+  devShell = pkgs.writeShellScript "zellij-dev-shell" ''
     shellFile="$HOME/base-nix/shells/dev/shell.nix"
     if [[ ! -f "$shellFile" ]]; then
-      echo "herdr: missing dev shell: $shellFile" >&2
+      echo "zellij: missing dev shell: $shellFile" >&2
       exit 1
     fi
 
-    # Herdr's agent launcher uses POSIX shell syntax with -ic/-lic. Execute
-    # those arguments with Bash inside the same dev environment, not Nu.
+    # Keep POSIX -c/-ic/-lic compatibility when a caller invokes $SHELL -c ...
     command='exec ${lib.getExe pkgs.nushell} --login'
     for arg in "$@"; do
       if [[ "$arg" == -*c* ]]; then
@@ -31,18 +29,47 @@ let
     exec ${pkgs.nix}/bin/nix-shell "$shellFile" --run "$command"
   '';
 
-  # Herdr's zstd-sys build probes for system zstd through pkg-config.
-  # Keep this dependency scoped to Herdr; don't change the Rust dev shell/toolchain.
-  herdrDesktop = pkgs.herdr-desktop.overrideAttrs (old: {
-    buildInputs = (old.buildInputs or [ ]) ++ [ pkgs.zstd ];
-  });
+  zellijLauncher = pkgs.writeShellScript "zellij-dev-launcher" ''
+    export SHELL=${devShell}
 
-  herdrApp = pkgs.symlinkJoin {
-    name = "herdr-app-dev";
-    paths = [ herdrDesktop ];
+    if [[ $# -eq 0 ]]; then
+      exec ${pkgs.zellij}/bin/zellij options --default-shell ${devShell}
+    fi
+
+    if [[ "$1" == "terminal" ]]; then
+      shift
+      for arg in "$@"; do
+        if [[ "$arg" == "-h" || "$arg" == "--help" || "$arg" == "-V" || "$arg" == "--version" || "$arg" == "options" || "$arg" == "help" || "$arg" == "-e" || "$arg" == "--" ]]; then
+          exec ${pkgs.zellij}/bin/zellij terminal "$@"
+        fi
+      done
+      exec ${pkgs.zellij}/bin/zellij terminal "$@" options --default-shell ${devShell}
+    fi
+
+    for arg in "$@"; do
+      if [[ "$arg" == "-h" || "$arg" == "--help" || "$arg" == "-V" || "$arg" == "--version" || "$arg" == "options" || "$arg" == "help" ]]; then
+        exec ${pkgs.zellij}/bin/zellij "$@"
+      fi
+    done
+
+    case "$1" in
+      setup|web|action|ac|list-sessions|ls|list-aliases|la|kill-session|k|delete-session|d|kill-all-sessions|ka|delete-all-sessions|da|run|r|plugin|p|edit|e|pipe|subscribe|prompt|watch|w)
+        exec ${pkgs.zellij}/bin/zellij "$@"
+        ;;
+      *)
+        exec ${pkgs.zellij}/bin/zellij "$@" options --default-shell ${devShell}
+        ;;
+    esac
+  '';
+
+  zellijApp = pkgs.symlinkJoin {
+    name = "zellij-dev";
+    paths = [ pkgs.zellij ];
     nativeBuildInputs = [ pkgs.makeWrapper ];
     postBuild = ''
-      wrapProgram "$out/bin/herdr-app" --set SHELL ${devShell}
+      rm -f "$out/bin/zellij" "$out/bin/zellij-terminal"
+      makeWrapper ${zellijLauncher} "$out/bin/zellij"
+      makeWrapper ${zellijLauncher} "$out/bin/zellij-terminal" --add-flags "terminal"
     '';
   };
 
@@ -131,5 +158,5 @@ in
     fi
   '';
 
-  environment.systemPackages = [ zoxideNu herdrApp pkgs.herdr-core vscodeDev ];
+  environment.systemPackages = [ zoxideNu zellijApp vscodeDev ];
 }

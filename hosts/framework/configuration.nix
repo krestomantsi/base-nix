@@ -285,9 +285,8 @@
     cmake
     gnumake
     openssl
-    # Prebuilt GUI binaries (herdr-app etc.): X11/Wayland + GPU + fonts.
-    # herdr-app needs libxcb / libxkbcommon / libxkbcommon-x11 directly and
-    # dlopens libvulkan, libEGL and libwayland-client at runtime.
+    # Prebuilt GUI binaries: X11/Wayland + GPU + fonts
+    # (libxcb / libxkbcommon / libvulkan / libEGL / libwayland-client).
     libxcb
     libxkbcommon
     libX11
@@ -302,7 +301,7 @@
     fontconfig
     freetype
     harfbuzz
-    # More of what herdr-app / electron-ish prebuilt GUIs dlopen: X11 key and
+    # More of what electron-ish prebuilt GUIs dlopen: X11 key and
     # window-management helpers, audio, notifications, DRM/GBM.
     libxcb-keysyms
     libxcb-wm
@@ -313,7 +312,7 @@
     libgbm
   ];
 
-  # herdr-app (multiplexer) + nvim as the editor: make every tool that shells
+  # Zellij (terminal/multiplexer) + nvim as the editor: make every tool that shells
   # out pick nvim, including git commit messages and $EDITOR users.
   environment.sessionVariables = {
     EDITOR = "nvim";

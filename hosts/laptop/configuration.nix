@@ -1,7 +1,7 @@
 # Laptop — AMD CPU + NVIDIA dGPU (CUDA), hybrid graphics.
 #
 # Same structure as hosts/framework (default.nix + rebuild.sh, 26.05
-# option names, shared nix-ld/herdr-app libraries, dev tooling), with the
+# option names, shared nix-ld GUI libraries, dev tooling), with the
 # laptop-specific parts kept: NVIDIA/CUDA, PRIME power management, touchpad,
 # wacom, battery/power tuning.
 #
@@ -305,7 +305,7 @@
     cmake
     gnumake
     openssl
-    # Prebuilt GUI binaries (herdr-app etc.): X11/Wayland + GPU + fonts.
+    # Prebuilt GUI binaries: X11/Wayland + GPU + fonts.
     libxcb
     libxkbcommon
     libX11
@@ -330,7 +330,7 @@
     libgbm
   ];
 
-  # herdr-app (multiplexer) + nvim as the editor: make every tool that shells
+  # Zellij (terminal/multiplexer) + nvim as the editor: make every tool that shells
   # out pick nvim, including git commit messages and $EDITOR users.
   environment.sessionVariables = {
     EDITOR = "nvim";
