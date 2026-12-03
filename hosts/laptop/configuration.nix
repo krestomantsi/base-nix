@@ -170,7 +170,7 @@
       ranger
       git
       gh
-      htop
+      btop
       kitty
       eza
       fzf
