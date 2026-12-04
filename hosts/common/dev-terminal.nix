@@ -16,9 +16,11 @@ let
   # without running Electron inside a transient `nix-shell` TMPDIR.
   devShellDrv = import ../../shells/dev/shell.nix { inherit pkgs; };
 
-  devShellEnv = pkgs.runCommand "dev-shell-env.sh" {
+  devShellEnvDir = pkgs.runCommand "dev-shell-env" {
     inherit (devShellDrv) nativeBuildInputs buildInputs;
   } ''
+    mkdir -p "$out"
+
     cleanPath=""
     IFS=: read -ra dirs <<< "${pkgs.bashInteractive}/bin:$PATH"
     for d in "''${dirs[@]}"; do
@@ -65,57 +67,85 @@ let
       echo '  *) export LD_LIBRARY_PATH="$devLibPath''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" ;;'
       echo 'esac'
       echo 'unset devLibPath'
-    } > "$out"
+    } > "$out/dev-shell-env.sh"
+
+    DEV_SHELL_PATH="$cleanPath" \
+    DEV_SHELL_LD_LIBRARY_PATH="$devLibPath" \
+    DEV_SHELL_NIX_LDFLAGS="$cleanLdFlags" \
+    ${pkgs.python3}/bin/python3 -c '
+import json, os, sys
+
+vars_dict = {
+    "__ETC_PROFILE_DONE": "1",
+    "__NIXOS_SET_ENVIRONMENT_DONE": "1",
+    "IN_NIX_SHELL": "impure",
+    "NIX_LDFLAGS": os.environ["DEV_SHELL_NIX_LDFLAGS"],
+}
+for name in sys.argv[1:]:
+    val = os.environ.get(name)
+    if val:
+        vars_dict[name] = val
+
+data = {
+    "vars": vars_dict,
+    "path": [p for p in os.environ["DEV_SHELL_PATH"].split(":") if p],
+    "ld_library_path": [p for p in os.environ["DEV_SHELL_LD_LIBRARY_PATH"].split(":") if p],
+}
+with open(os.path.join(os.environ["out"], "dev-shell-env.json"), "w") as f:
+    json.dump(data, f, indent=2)
+    f.write("\n")
+' \
+      AR AS CC CXX LD NM OBJCOPY OBJDUMP RANLIB READELF SIZE STRINGS STRIP \
+      PKG_CONFIG PKG_CONFIG_PATH \
+      CMAKE_INCLUDE_PATH CMAKE_LIBRARY_PATH NIXPKGS_CMAKE_PREFIX_PATH \
+      NIX_CC NIX_BINTOOLS NIX_CFLAGS_COMPILE \
+      "''${!NIX_CC_WRAPPER_TARGET_HOST_@}" \
+      "''${!NIX_BINTOOLS_WRAPPER_TARGET_HOST_@}" \
+      "''${!NIX_PKG_CONFIG_WRAPPER_TARGET_HOST_@}"
   '';
 
-  # Launch the precomputed dev-shell environment, keeping the caller's cwd.
-  devShell = pkgs.writeShellScript "zellij-dev-shell" ''
+  devShellEnv = "${devShellEnvDir}/dev-shell-env.sh";
+  devShellEnvJson = "${devShellEnvDir}/dev-shell-env.json";
+
+  # Refresh dev-shell environment in new Nushell panes inside Zellij after
+  # NixOS rebuilds without overriding Zellij's default_shell with an ephemeral
+  # /nix/store wrapper script (which breaks session serialization/resurrection).
+  devShellNu = pkgs.runCommand "dev-shell-nushell-autoload" { } ''
+    mkdir -p "$out/share/nushell/vendor/autoload"
+    cat > "$out/share/nushell/vendor/autoload/dev-shell-env.nu" <<'EOF'
+if ("ZELLIJ" in $env) and ("/etc/dev-shell-env.json" | path exists) {
+  let dev = (open /etc/dev-shell-env.json)
+  load-env $dev.vars
+  if ("CARGO_HOME" not-in $env) {
+    $env.CARGO_HOME = ($env.HOME | path join ".cargo")
+  }
+  if ("RUSTUP_HOME" not-in $env) {
+    $env.RUSTUP_HOME = ($env.HOME | path join ".rustup")
+  }
+  let cur_path = ($env.PATH? | default [])
+  let missing_path = ($dev.path | where {|p| $p not-in $cur_path })
+  if not ($missing_path | is-empty) {
+    $env.PATH = ($missing_path | append $cur_path)
+  }
+  let cur_ld = ($env.LD_LIBRARY_PATH? | default "" | split row ":" | where {|p| not ($p | is-empty) })
+  let missing_ld = ($dev.ld_library_path | where {|p| $p not-in $cur_ld })
+  if not ($missing_ld | is-empty) {
+    $env.LD_LIBRARY_PATH = ($missing_ld | append $cur_ld | str join ":")
+  }
+}
+EOF
+  '';
+
+  # Source the precomputed dev-shell environment once before exec'ing Zellij so
+  # the server, new panes, and resurrected panes inherit it while keeping
+  # Zellij's configured default_shell ("nu") intact for clean session resurrection.
+  zellijLauncher = pkgs.writeShellScript "zellij-dev-launcher" ''
     if [[ -r /etc/dev-shell-env.sh ]]; then
       source /etc/dev-shell-env.sh
     else
       source ${devShellEnv}
     fi
-
-    # Keep POSIX -c/-ic/-lic compatibility when a caller invokes $SHELL -c ...
-    for arg in "$@"; do
-      if [[ "$arg" == -*c* ]]; then
-        exec ${pkgs.bashInteractive}/bin/bash "$@"
-      fi
-    done
-    exec ${lib.getExe pkgs.nushell} --login
-  '';
-
-  zellijLauncher = pkgs.writeShellScript "zellij-dev-launcher" ''
-    export SHELL=${devShell}
-
-    if [[ $# -eq 0 ]]; then
-      exec ${pkgs.zellij}/bin/zellij options --default-shell ${devShell}
-    fi
-
-    if [[ "$1" == "terminal" ]]; then
-      shift
-      for arg in "$@"; do
-        if [[ "$arg" == "-h" || "$arg" == "--help" || "$arg" == "-V" || "$arg" == "--version" || "$arg" == "options" || "$arg" == "help" || "$arg" == "-e" || "$arg" == "--" ]]; then
-          exec ${pkgs.zellij}/bin/zellij terminal "$@"
-        fi
-      done
-      exec ${pkgs.zellij}/bin/zellij terminal "$@" options --default-shell ${devShell}
-    fi
-
-    for arg in "$@"; do
-      if [[ "$arg" == "-h" || "$arg" == "--help" || "$arg" == "-V" || "$arg" == "--version" || "$arg" == "options" || "$arg" == "help" ]]; then
-        exec ${pkgs.zellij}/bin/zellij "$@"
-      fi
-    done
-
-    case "$1" in
-      setup|web|action|ac|list-sessions|ls|list-aliases|la|kill-session|k|delete-session|d|kill-all-sessions|ka|delete-all-sessions|da|run|r|plugin|p|edit|e|pipe|subscribe|prompt|watch|w)
-        exec ${pkgs.zellij}/bin/zellij "$@"
-        ;;
-      *)
-        exec ${pkgs.zellij}/bin/zellij "$@" options --default-shell ${devShell}
-        ;;
-    esac
+    exec ${pkgs.zellij}/bin/zellij "$@"
   '';
 
   zellijApp = pkgs.symlinkJoin {
@@ -148,6 +178,7 @@ in
   };
 
   environment.etc."dev-shell-env.sh".source = devShellEnv;
+  environment.etc."dev-shell-env.json".source = devShellEnvJson;
 
   programs.bash.interactiveShellInit = ''
     if [[ -n "''${VSCODE_INJECTION:-}" || "''${TERM_PROGRAM:-}" == "vscode" ]] && [[ -r /etc/dev-shell-env.sh ]]; then
@@ -155,5 +186,5 @@ in
     fi
   '';
 
-  environment.systemPackages = [ zoxideNu zellijApp vscodeDev ];
+  environment.systemPackages = [ zoxideNu devShellNu zellijApp vscodeDev ];
 }

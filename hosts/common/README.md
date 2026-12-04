@@ -7,14 +7,15 @@
   both hosts). Your existing Nushell configuration is not overwritten.
 - `zellij` supplies both the `zellij` CLI multiplexer and the
   `zellij terminal` / `zellij-terminal` GUI terminal (with desktop entry).
-- The wrapped `zellij` / `zellij-terminal` sets `SHELL` and passes
-  `options --default-shell <devShell>` to a dev-shell launcher (even if
-  `~/.config/zellij/config.kdl` sets `default_shell`). New local panes source
-  the precomputed `/etc/dev-shell-env.sh` environment from
-  `shells/dev/shell.nix` and then run interactive Nushell, keeping the caller's
-  working directory without invoking `nix-shell` on every launch. POSIX
-  `-c`/`-ic`/`-lic` invocations use Bash inside the same dev environment. Other
-  terminal apps and your default login shell are unchanged.
+- The wrapped `zellij` / `zellij-terminal` sources the precomputed
+  `/etc/dev-shell-env.sh` environment from `shells/dev/shell.nix` before
+  launching Zellij, so the server, new panes, and resurrected sessions inherit
+  it directly without overriding `default_shell` with an ephemeral `/nix/store`
+  wrapper script (keeping Zellij session serialization and resurrection intact
+  across rebuilds). A Nushell vendor autoload script (`dev-shell-env.nu`, gated
+  on `$env.ZELLIJ`) also refreshes the environment from `/etc/dev-shell-env.json`
+  in new panes after a rebuild. Other terminal apps and your default login shell
+  are unchanged.
 - VS Code's `code` launcher, integrated terminals and tasks receive the same
   precomputed `shells/dev/shell.nix` environment (`rustup`/`cargo`, `odin`,
   `ols`, `just`, `uv`, `python312`, `gcc`/`cc`, `binutils`, `pkg-config`,
