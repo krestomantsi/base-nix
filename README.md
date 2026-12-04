@@ -14,9 +14,9 @@ No flake files, no lockfile.
 | `raspberry` | `hosts/raspberry/` — Raspberry Pi 5 (`aarch64-linux`), minimal Sway + app host (`yggdrasil`, `rust_repo`, Tailscale) | `~/base-nix/hosts/raspberry/rebuild.sh` |
 
 All host configurations import `hosts/common/cli.nix`: it installs
-`oh-my-pi` (`omp`, packaged in `hosts/common/omp.nix`) system-wide and disables
-Nushell's welcome banner, including its first-commit age and startup-time
-display.
+`mimir` (`hosts/common/mimir.nix`) and `oh-my-pi` (`omp`, packaged in
+`hosts/common/omp.nix`) system-wide and disables Nushell's welcome banner,
+including its first-commit age and startup-time display.
 These changes take effect after rebuilding; open a new terminal afterwards.
 
 ## How a host is built
