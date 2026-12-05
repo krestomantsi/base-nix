@@ -136,13 +136,20 @@ while IFS='|' read -r tag min_gtt min_ver desc; do
 
   ollama pull "$tag"
 
-  # Workaround for Ollama 0.40.18: inkling-2-mini's bundled DFlash draft model
-  # needs llama.cpp >= b12734 (Ollama >= 0.40.19). Create a zero-extra-space
-  # `inkling-2-mini` alias with draft_num_predict=0 so it runs immediately.
-  if [[ "$tag" == "inkling-2-mini:26b-a5b-iq4_NL" ]] && ! ver_ge "$OLLAMA_VER" "0.40.19"; then
-    echo "Ollama $OLLAMA_VER (< 0.40.19): creating zero-overhead alias 'inkling-2-mini' (draft_num_predict=0)..."
+  # Create the ready-to-use `inkling-2-mini` alias tuned for 500k context on Strix Halo
+  # (num_batch=512 keeps compute buffer ~53 GiB so 500k context fits in 112 GiB GTT at 100% GPU;
+  # on Ollama < 0.40.19, also sets draft_num_predict=0 to bypass the DFlash tensor shape mismatch).
+  if [[ "$tag" == "inkling-2-mini:26b-a5b-iq4_NL" ]]; then
+    echo "Configuring zero-overhead alias 'inkling-2-mini' (num_ctx=500000, num_batch=512)..."
     mf="$(mktemp)"
-    printf 'FROM %s\nPARAMETER draft_num_predict 0\n' "$tag" > "$mf"
+    {
+      printf 'FROM %s\n' "$tag"
+      printf 'PARAMETER num_ctx 500000\n'
+      printf 'PARAMETER num_batch 512\n'
+      if ! ver_ge "$OLLAMA_VER" "0.40.19"; then
+        printf 'PARAMETER draft_num_predict 0\n'
+      fi
+    } > "$mf"
     ollama create inkling-2-mini -f "$mf"
     rm -f "$mf"
   fi

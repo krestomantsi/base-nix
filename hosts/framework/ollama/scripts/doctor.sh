@@ -61,6 +61,10 @@ hdr "Model Storage"
 if [[ -d "$MODELS_DIR" ]]; then
   avail="$(df -h "$MODELS_DIR" | awk 'NR==2 {print $4 " free on " $6}')"
   ok "$MODELS_DIR exists ($avail, $(stat -c '%A %U:%G' "$MODELS_DIR"))"
+elif [[ -d "$(dirname "$MODELS_DIR")" ]]; then
+  parent="$(dirname "$MODELS_DIR")"
+  avail="$(df -h "$parent" | awk 'NR==2 {print $4 " free on " $6}')"
+  ok "$parent exists ($avail, $(stat -c '%A %U:%G' "$parent"); subdir owned by ollama)"
 else
   warn "$MODELS_DIR does not exist yet"
 fi
