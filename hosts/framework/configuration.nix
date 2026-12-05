@@ -18,6 +18,7 @@
       # intentionally *not* imported now that this runs on bare metal. Add the
       # line back if you boot this config in a VM:
       #   ./vm.nix
+      ./services/ollama.nix
     ];
 
   # --------------------------------------------------------------- boot -----
