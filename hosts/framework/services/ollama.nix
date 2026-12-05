@@ -164,18 +164,30 @@ in
       };
     };
 
-    # Create model storage directory and grant minimal traverse-only ACL on /mnt/fakedrive
-    # so the mount point can keep its existing 0700 permissions for nick.
-    systemd.tmpfiles.rules =
-      lib.optionals modelsOnFakedrive [
-        "a+ /mnt/fakedrive - - - - u:ollama:--x"
-      ]
-      ++ [
-        "d ${modelsParentDir} 0750 ollama ollama -"
-        "d ${cfg.modelsDir} 0750 ollama ollama -"
-      ];
+    # Prepare model directory and traverse-only ACL on /mnt/fakedrive BEFORE ollama.service
+    # sets up its mount namespace (ReadWritePaths). Doing this in a dedicated oneshot unit
+    # avoids systemd-tmpfiles' "unsafe path transition" refusal across a non-root-owned mount.
+    systemd.services.ollama-prepare = {
+      description = "Prepare Ollama model storage directory";
+      unitConfig = lib.optionalAttrs modelsOnFakedrive {
+        RequiresMountsFor = [ "/mnt/fakedrive" ];
+      };
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+      };
+      script = ''
+        ${lib.optionalString modelsOnFakedrive ''
+          ${pkgs.acl}/bin/setfacl -m u:ollama:--x /mnt/fakedrive
+        ''}
+        ${pkgs.coreutils}/bin/install -d -m 0750 -o ollama -g ollama ${lib.escapeShellArg modelsParentDir}
+        ${pkgs.coreutils}/bin/install -d -m 0750 -o ollama -g ollama ${lib.escapeShellArg cfg.modelsDir}
+      '';
+    };
 
     systemd.services.ollama = {
+      requires = [ "ollama-prepare.service" ];
+      after = [ "ollama-prepare.service" ];
       unitConfig = lib.optionalAttrs modelsOnFakedrive {
         RequiresMountsFor = [ "/mnt/fakedrive" ];
       };
