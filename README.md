@@ -64,6 +64,8 @@ or placeholder disk UUIDs. Builds/dry runs can still evaluate a template.
 - `hosts/framework/bootloader-bios.nix` — imported by `default.nix` **only when `/sys/firmware/efi` is missing**; a BIOS install (e.g. the QEMU/Boxes test VM) keeps GRUB on `/dev/vda` instead of trying systemd-boot. Real UEFI hardware is unaffected.
 - `hosts/framework/hardware-configuration.vm.nix` — the QEMU/Boxes machine's scan; copy it over `hardware-configuration.nix` when rebuilding the VM.
 - `hosts/framework/nixpkgs.nix.example` — manual-debugging tarball example only; both rebuild scripts ignore it and any `nixpkgs.nix` copy.
+- `hosts/framework/services/ollama.nix` — declarative Strix Halo tuned Ollama service (ROCm 7.2+ native `gfx1151` or Vulkan toggle, 112 GiB dynamic GTT/TTM memory unlock, models on `/mnt/fakedrive/ollama/models`, Flash Attention + Q8_0 KV cache).
+- `hosts/framework/ollama/` — helper scripts (`setup.sh`, `doctor.sh`, `pull-models.sh`, `benchmark.sh`) and curated MoE model profiles (`config/profiles.env`) for Strix Halo.
 - `hosts/framework/services/yggdrasil.nix` — declarative yggdrasil service + backup timer (see below; not imported yet).
 - `hosts/framework/vm.nix` — SPICE/QEMU guest integration (clipboard, shared folders, USB) for testing in GNOME Boxes; not imported on bare metal.
 - `hosts/framework/diagnose.sh` — build fresh unstable through `rebuild.sh build` (no activation/boot changes), print only the failing derivation(s), keyword matches and `df -h / /nix`.
@@ -221,6 +223,33 @@ sensors                           # amdgpu temps
 ip -br a                          # 5GbE + Wi-Fi 7
 bluetoothctl show
 ```
+
+### 8. Local AI inference (Ollama on Strix Halo)
+
+`hosts/framework/services/ollama.nix` is already imported by `configuration.nix`:
+it unlocks **112 GiB** of dynamic GTT/TTM unified GPU memory (keeping the 512 MiB
+BIOS carveout so Linux retains idle RAM), enables `pkgs.ollama-rocm` (native
+`gfx1151` via ROCm 7.2+, or `--backend vulkan` for Mesa RADV), stores models on
+`/mnt/fakedrive/ollama/models`, and enables Flash Attention + `q8_0` KV cache.
+
+```sh
+cd ~/base-nix/hosts/framework/ollama
+
+# Rebuild NixOS, start Ollama, pull inkling-2-mini:26b-a5b-iq4_NL, and benchmark tok/s
+./scripts/setup.sh --benchmark
+
+# Run the model
+ollama run inkling-2-mini:26b-a5b-iq4_NL
+
+# Diagnostics, extra model profiles, or ROCm vs. Vulkan A/B benchmark
+./scripts/doctor.sh
+./scripts/pull-models.sh --list
+./scripts/setup.sh --backend vulkan --no-pull --benchmark
+```
+
+Reboot once after the first switch to activate the full 112 GiB GTT pool for
+65–90 GB models (`qwen3.5:122b-a10b-q4_K_M`, `gpt-oss:120b`, `nemotron-3.5-super`);
+`inkling-2-mini` (~19 GB) runs at 100% GPU offload immediately even before rebooting.
 
 ## Setting up the Raspberry Pi 5 (`raspberry`)
 
