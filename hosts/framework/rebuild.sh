@@ -83,7 +83,7 @@ if [[ ! -f "$NIXPKGS/nixos/default.nix" ]]; then
   echo "Error: updated nixpkgs is missing at $CHANNEL_PATH" >&2
   exit 1
 fi
-extra=(-I "nixpkgs=$NIXPKGS")
+extra=(-I "nixpkgs=$NIXPKGS" --option tarball-ttl 0)
 echo "==> nixpkgs: $NIXPKGS"
 
 if [[ "$ACTION" == "--install" ]]; then
