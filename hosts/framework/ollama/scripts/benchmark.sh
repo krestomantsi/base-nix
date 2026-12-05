@@ -64,7 +64,7 @@ if ! curl -fsS --max-time 3 "${OLLAMA_URL}/api/version" >/dev/null 2>&1; then
 fi
 
 python3 - "$OLLAMA_URL" "$NUM_PREDICT" "$NUM_CTX" "$INCLUDE_LONG" "${MODELS[@]}" <<'PY'
-import json, sys, time, urllib.request
+import json, sys, time, urllib.error, urllib.request
 
 url = sys.argv[1].rstrip("/")
 num_predict = int(sys.argv[2])
@@ -83,8 +83,13 @@ def post_json(path, payload):
         data=data,
         headers={"Content-Type": "application/json"},
     )
-    with urllib.request.urlopen(req, timeout=600) as r:
-        return json.loads(r.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(req, timeout=600) as r:
+            return json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        body = e.read().decode("utf-8", errors="replace").strip()
+        print(f"HTTP {e.code} from {path}: {body}", file=sys.stderr)
+        sys.exit(1)
 
 if not models:
     tags = get_json("/api/tags").get("models", [])
@@ -145,8 +150,9 @@ def run_case(model, label, prompt):
     gpu_pct = "?"
     try:
         ps = get_json("/api/ps").get("models", [])
+        candidates = {model, f"{model}:latest"}
         for entry in ps:
-            if entry.get("name") == model or entry.get("model") == model:
+            if entry.get("name") in candidates or entry.get("model") in candidates:
                 total = entry.get("size", 0)
                 vram = entry.get("size_vram", 0)
                 if total > 0:

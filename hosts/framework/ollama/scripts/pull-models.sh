@@ -135,6 +135,17 @@ while IFS='|' read -r tag min_gtt min_ver desc; do
   fi
 
   ollama pull "$tag"
+
+  # Workaround for Ollama 0.40.18: inkling-2-mini's bundled DFlash draft model
+  # needs llama.cpp >= b12734 (Ollama >= 0.40.19). Create a zero-extra-space
+  # `inkling-2-mini` alias with draft_num_predict=0 so it runs immediately.
+  if [[ "$tag" == "inkling-2-mini:26b-a5b-iq4_NL" ]] && ! ver_ge "$OLLAMA_VER" "0.40.19"; then
+    echo "Ollama $OLLAMA_VER (< 0.40.19): creating zero-overhead alias 'inkling-2-mini' (draft_num_predict=0)..."
+    mf="$(mktemp)"
+    printf 'FROM %s\nPARAMETER draft_num_predict 0\n' "$tag" > "$mf"
+    ollama create inkling-2-mini -f "$mf"
+    rm -f "$mf"
+  fi
 done <<< "${PROFILE_MODELS[$PROFILE]}"
 
 printf '\n==> Installed models:\n'

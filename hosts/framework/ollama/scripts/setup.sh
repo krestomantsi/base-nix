@@ -218,7 +218,11 @@ fi
 
 if (( DO_BENCHMARK )); then
   step "Running Benchmark"
-  "$SCRIPT_DIR/benchmark.sh"
+  if ollama list | awk 'NR>1 {print $1}' | grep -qx 'inkling-2-mini:latest'; then
+    "$SCRIPT_DIR/benchmark.sh" --model inkling-2-mini
+  else
+    "$SCRIPT_DIR/benchmark.sh"
+  fi
 fi
 
 if ! grep -q 'ttm\.pages_limit=' /proc/cmdline; then
