@@ -145,6 +145,13 @@ EOF
     else
       source ${devShellEnv}
     fi
+    cache_dir="''${XDG_CACHE_HOME:-$HOME/.cache}/zellij"
+    marker="$cache_dir/.nix-zellij-path"
+    if [[ ! -f "$marker" || "$(cat "$marker" 2>/dev/null)" != "${pkgs.zellij}" ]]; then
+      rm -rf "$cache_dir"/*/session_info
+      mkdir -p "$cache_dir"
+      printf '%s\n' "${pkgs.zellij}" > "$marker"
+    fi
     exec ${pkgs.zellij}/bin/zellij "$@"
   '';
 
