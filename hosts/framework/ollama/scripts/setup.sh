@@ -218,8 +218,10 @@ fi
 
 if (( DO_BENCHMARK )); then
   step "Running Benchmark"
-  if ollama list | awk 'NR>1 {print $1}' | grep -qx 'inkling-2-mini:latest'; then
+  if [[ "$PROFILE" == "inkling" ]] && ollama list | awk 'NR>1 {print $1}' | grep -qx 'inkling-2-mini:latest'; then
     "$SCRIPT_DIR/benchmark.sh" --model inkling-2-mini
+  elif [[ "$PROFILE" == "qwen4" ]]; then
+    "$SCRIPT_DIR/benchmark.sh" --model qwen4:35b-a3b-q4_K_M
   else
     "$SCRIPT_DIR/benchmark.sh"
   fi
