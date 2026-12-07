@@ -153,6 +153,15 @@ while IFS='|' read -r tag min_gtt min_ver desc; do
     ollama create inkling-2-mini -f "$mf"
     rm -f "$mf"
   fi
+
+  # Create a ready-to-use `flint-1.1` alias unlocked to its full 262K native context (~25 GB total).
+  if [[ "$tag" == "flint-1.1:40b-a2b-q4_K_M" ]]; then
+    echo "Configuring zero-overhead alias 'flint-1.1' (num_ctx=262144)..."
+    mf="$(mktemp)"
+    printf 'FROM %s\nPARAMETER num_ctx 262144\n' "$tag" > "$mf"
+    ollama create flint-1.1 -f "$mf"
+    rm -f "$mf"
+  fi
 done <<< "${PROFILE_MODELS[$PROFILE]}"
 
 printf '\n==> Installed models:\n'
