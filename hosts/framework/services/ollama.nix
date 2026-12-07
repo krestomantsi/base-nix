@@ -28,9 +28,25 @@ let
   ttmPages = cfg.gpuMemoryGiB * 262144;
   gttMiB = cfg.gpuMemoryGiB * 1024;
 
-  ollamaPackage =
+  baseOllamaPkg =
     if cfg.backend == "rocm" then pkgs.ollama-rocm
     else pkgs.ollama-vulkan;
+
+  # Automatically pull the Hydra-cached package from nixos-unstable-small while
+  # nixos-unstable is older than 0.40.21 (needed for Qwen4-35B-A3B & Inkling2 DFlash).
+  # Once nixos-unstable catches up to >= 0.40.21, lazy eval skips this completely.
+  unstableSmallPkgs = import (builtins.fetchTarball "https://channels.nixos.org/nixos-unstable-small/nixexprs.tar.xz") {
+    system = pkgs.stdenv.hostPlatform.system;
+    config = { allowUnfree = true; };
+  };
+
+  ollamaPackage =
+    if lib.versionAtLeast baseOllamaPkg.version "0.40.21" then
+      baseOllamaPkg
+    else if cfg.backend == "rocm" then
+      unstableSmallPkgs.ollama-rocm
+    else
+      unstableSmallPkgs.ollama-vulkan;
 
   modelsOnFakedrive = lib.hasPrefix "/mnt/fakedrive/" cfg.modelsDir;
   modelsParentDir = builtins.dirOf cfg.modelsDir;
