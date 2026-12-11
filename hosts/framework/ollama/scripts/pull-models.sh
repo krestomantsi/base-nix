@@ -162,6 +162,15 @@ while IFS='|' read -r tag min_gtt min_ver desc; do
     ollama create flint-1.1 -f "$mf"
     rm -f "$mf"
   fi
+
+  # Create a ready-to-use `qwen4` alias configured for 500k context.
+  if [[ "$tag" == "qwen4:35b-a3b-q4_K_M" ]]; then
+    echo "Configuring zero-overhead alias 'qwen4' (num_ctx=500000)..."
+    mf="$(mktemp)"
+    printf 'FROM %s\nPARAMETER num_ctx 500000\n' "$tag" > "$mf"
+    ollama create qwen4 -f "$mf"
+    rm -f "$mf"
+  fi
 done <<< "${PROFILE_MODELS[$PROFILE]}"
 
 printf '\n==> Installed models:\n'
