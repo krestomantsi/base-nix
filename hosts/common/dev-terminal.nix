@@ -33,8 +33,21 @@ let
 
     cleanLdFlags="''${NIX_LDFLAGS#-rpath $out/lib }"
     cleanLdFlags="''${cleanLdFlags#-rpath $out/lib}"
-    # The Copilot agent runtime dlopens OpenSSL for its TLS/proxy handling.
-    devLibPath="${lib.makeLibraryPath [ pkgs.stdenv.cc.cc.lib pkgs.zlib pkgs.openssl pkgs.libGL pkgs.libx11 ]}"
+    # The Copilot agent runtime dlopens OpenSSL for its TLS/proxy handling;
+    # winit/egui/wgpu dlopen Wayland, xkbcommon, GL, Vulkan, and X11 helpers.
+    devLibPath="${lib.makeLibraryPath [
+      pkgs.stdenv.cc.cc.lib
+      pkgs.zlib
+      pkgs.openssl
+      pkgs.libGL
+      pkgs.wayland
+      pkgs.libxkbcommon
+      pkgs.vulkan-loader
+      pkgs.libx11
+      pkgs.libxcursor
+      pkgs.libxrandr
+      pkgs.libxi
+    ]}"
 
     {
       echo "export __ETC_PROFILE_DONE=1"

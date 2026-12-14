@@ -73,6 +73,7 @@ pkgs.mkShell {
     libxinerama
     wayland
     libxkbcommon
+    vulkan-loader
   ];
 
   shellHook = ''
@@ -80,8 +81,19 @@ pkgs.mkShell {
     export __NIXOS_SET_ENVIRONMENT_DONE=1
     export CARGO_HOME="''${CARGO_HOME:-$HOME/.cargo}"
     export RUSTUP_HOME="''${RUSTUP_HOME:-$HOME/.rustup}"
-    # raylib in nixpkgs is X11-only; it runs through XWayland on COSMIC/GNOME Wayland.
-    export LD_LIBRARY_PATH="${pkgs.lib.makeLibraryPath [ pkgs.stdenv.cc.cc.lib pkgs.zlib pkgs.libGL pkgs.libx11 ]}:''${LD_LIBRARY_PATH:-}"
+    # raylib in nixpkgs is X11-only (runs through XWayland); winit/egui dlopen Wayland, xkbcommon, GL, Vulkan, and X11 helpers.
+    export LD_LIBRARY_PATH="${pkgs.lib.makeLibraryPath [
+      pkgs.stdenv.cc.cc.lib
+      pkgs.zlib
+      pkgs.libGL
+      pkgs.wayland
+      pkgs.libxkbcommon
+      pkgs.vulkan-loader
+      pkgs.libx11
+      pkgs.libxcursor
+      pkgs.libxrandr
+      pkgs.libxi
+    ]}:''${LD_LIBRARY_PATH:-}"
 
     echo "odin-rust-uv shell"
     echo "  odin:  $(odin version)"
