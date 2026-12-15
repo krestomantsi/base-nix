@@ -69,7 +69,6 @@ or placeholder disk UUIDs. Builds/dry runs can still evaluate a template.
 - `hosts/framework/services/yggdrasil.nix` — declarative yggdrasil service + backup timer (see below; not imported yet).
 - `hosts/framework/vm.nix` — SPICE/QEMU guest integration (clipboard, shared folders, USB) for testing in GNOME Boxes; not imported on bare metal.
 - `hosts/framework/diagnose.sh` — build fresh unstable through `rebuild.sh build` (no activation/boot changes), print only the failing derivation(s), keyword matches and `df -h / /nix`.
-- `hosts/raspberry/bootloader-extlinux.nix` — imported by `hosts/raspberry/default.nix` **only when `/sys/firmware/efi` is missing**; switches from `systemd-boot` (Pi 5 UEFI) to `generic-extlinux-compatible` (U-Boot / standard NixOS ARM64 SD image).
 - `hosts/raspberry/services/yggdrasil.nix` — declarative `yggdrasil` service + daily backup timer imported by `hosts/raspberry/configuration.nix` (with `ConditionPathExists` so first boot succeeds before the binary is built).
 - `shells/dev/shell.nix` — **one dev shell with Odin (`odin` + `ols`), Rust (`rustup`) and Python (`uv`)**, plus `nvim`/`tree-sitter`/`ripgrep`/`fd` for the Zellij + nvim workflow.
 - `shells/rust_repo/shell.nix`, `shells/yggdrasil/shell.nix` — dev shells, copy/symlink into the repos.
@@ -260,21 +259,29 @@ Rust (`rustup` + `trunk`/`wasm-bindgen-cli`/`binaryen` + native libs), Odin
 (`odin` + `ols` + `gcc`/`binutils`/`curl`/`sqlite`), Docker, Tailscale, SSH,
 and the declarative `yggdrasil` service/backup timer.
 
-### 1. Boot & hardware config
+### 1. Flash & boot (microSD or USB)
 
-- **UEFI (`rpi5-uefi` / EDK2):** recommended for NVMe/USB/SD installs; uses
-  `systemd-boot` (`canTouchEfiVariables = false`).
-- **U-Boot / NixOS ARM64 SD image:** if `/sys/firmware/efi` is absent,
-  `hosts/raspberry/default.nix` automatically imports
-  `hosts/raspberry/bootloader-extlinux.nix` (`generic-extlinux-compatible`).
-
-Replace the placeholder `hosts/raspberry/hardware-configuration.nix` on the Pi
-before switching or installing:
+Use the official **`nixos-unstable` generic AArch64 SD image** (`nixos.sd_image_new_kernel.aarch64-linux`
+from Hydra — **not** the generic PC/UEFI `.iso`, which has no Pi 5 firmware and will not boot).
+It uses Raspberry Pi EEPROM/firmware → U-Boot → `generic-extlinux-compatible` and expands its
+root partition (`NIXOS_SD`) automatically on first boot. No separate installer ISO or `nixos-install`
+is needed:
 
 ```sh
-sudo nixos-generate-config --show-hardware-config > /tmp/hw.nix
-cp /tmp/hw.nix ~/base-nix/hosts/raspberry/hardware-configuration.nix
+# Flash directly to microSD (or a USB drive — Pi 5 boots both); double-check sdX / mmcblkX!
+zstdcat nixos-image-sd-card-*-aarch64-linux.img.zst | sudo dd of=/dev/sdX bs=4M status=progress oflag=sync
+```
+
+Boot the Pi 5 (auto-logs in as `nixos`), clone this repo, replace the placeholder
+`hosts/raspberry/hardware-configuration.nix`, switch, and **set `nick`'s password
+before rebooting** (otherwise `tuigreet` and SSH will lock you out):
+
+```sh
+git clone https://github.com/krestomantsi/base-nix ~/base-nix
+sudo nixos-generate-config --show-hardware-config > ~/base-nix/hosts/raspberry/hardware-configuration.nix
 ~/base-nix/hosts/raspberry/rebuild.sh
+sudo passwd nick
+sudo reboot
 ```
 
 ### 2. First boot & services

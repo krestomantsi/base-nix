@@ -5,11 +5,12 @@
 # refresh root's channel and switch/install.
 #
 # Notes:
-#   * nixpkgs removed the old linuxPackages_rpi* series; mainline Linux 6.18+
-#     (and linuxPackages_latest) handles Pi 5 directly.
-#   * Boot defaults to UEFI (rpi5-uefi / EDK2 + systemd-boot). If booted via
-#     U-Boot / standard NixOS ARM64 SD image without EFI, default.nix
-#     automatically imports bootloader-extlinux.nix instead.
+#   * Official NixOS Pi 5 boot path (nixos-unstable): Raspberry Pi EEPROM &
+#     firmware -> U-Boot -> generic-extlinux-compatible (/boot/extlinux).
+#     (worproject/rpi5-uefi was archived in Feb 2025 and has issues on newer
+#     BCM2712 D0 boards / EEPROMs, so U-Boot + extlinux is used directly.)
+#   * Mainline Linux (linuxPackages_latest, 7.3+) handles BCM2712, RP1
+#     PCIe/USB/Ethernet, V3D/VC4, and Wi-Fi directly.
 #   * All desktop/media/browser/gaming GUI packages are omitted; only Sway +
 #     foot + wmenu + i3status are installed for a minimal local session.
 
@@ -34,22 +35,45 @@ in
   ];
 
   # --------------------------------------------------------------- boot -----
-  # Default to systemd-boot for Pi 5 UEFI (rpi5-uefi / EDK2). Leaving
-  # canTouchEfiVariables = false avoids efibootmgr NVRAM quirks on Pi 5 UEFI
-  # and installs the removable fallback binary cleanly.
-  # Non-EFI boots (U-Boot / SD image) override this via bootloader-extlinux.nix.
-  boot.loader.systemd-boot.enable = true;
-  boot.loader.systemd-boot.configurationLimit = 10;
-  boot.loader.efi.canTouchEfiVariables = false;
+  # Official NixOS Pi 5 boot path: Pi firmware -> U-Boot -> extlinux.conf.
+  boot.loader.grub.enable = false;
+  boot.loader.systemd-boot.enable = false;
+  boot.loader.generic-extlinux-compatible = {
+    enable = true;
+    configurationLimit = 10;
+  };
 
-  # Mainline latest kernel for Pi 5 (BCM2712, RP1 PCIe/Ethernet/USB, V3D, Wi-Fi).
-  # Switch to pkgs.linuxPackages (6.18 LTS) if you prefer LTS over bleeding edge.
+  # Mainline latest kernel for Pi 5 (BCM2712, RP1 PCIe/Ethernet/USB, V3D/VC4, Wi-Fi).
+  # Matches Hydra's nixos.sd_image_new_kernel.aarch64-linux image.
   boot.kernelPackages = pkgs.linuxPackages_latest;
+
+  # Ensure kernel boot messages remain visible on HDMI after U-Boot hands off.
+  boot.kernelParams = [ "console=tty0" ];
+
+  # Keep Pi 5 PCIe + RP1 southbridge (USB/Ethernet) + NVMe + VC4 modules in
+  # stage 1 even after nixos-generate-config overwrites hardware-configuration.nix.
+  boot.initrd.availableKernelModules = [
+    "pcie-brcmstb"
+    "clk-rp1"
+    "rp1_pci"
+    "pinctrl-rp1"
+    "nvme"
+    "usb_storage"
+    "uas"
+    "usbhid"
+    "sd_mod"
+    "vc4"
+  ];
+
+  # Only copy Pi 5 (BCM2712) device trees into /boot instead of all ARM64 DTBs.
+  hardware.deviceTree.filter = "bcm2712*-rpi-*.dtb";
 
   networking.hostName = "raspberry";
 
   # ------------------------------------------------------------ network -----
   networking.networkmanager.enable = true;
+  # Avoid Wi-Fi dropouts / high latency on Raspberry Pi onboard Wi-Fi.
+  networking.networkmanager.wifi.powersave = false;
 
   networking.firewall = {
     enable = true;
@@ -79,8 +103,9 @@ in
   };
 
   # ------------------------------------------------------------ hardware ----
-  # Broadcom/Cypress Wi-Fi firmware (CYW43455) and other redistributable blobs.
+  # Broadcom/Cypress Wi-Fi/BT firmware (CYW43455) and other redistributable blobs.
   hardware.enableRedistributableFirmware = true;
+  hardware.firmware = [ pkgs.raspberrypiWirelessFirmware ];
 
   # Mesa V3D / VC4 KMS+DRM acceleration for Sway Wayland on Pi 5.
   hardware.graphics.enable = true;
