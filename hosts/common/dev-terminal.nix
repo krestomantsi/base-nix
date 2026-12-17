@@ -126,7 +126,7 @@ with open(os.path.join(os.environ["out"], "dev-shell-env.json"), "w") as f:
   devShellNu = pkgs.runCommand "dev-shell-nushell-autoload" { } ''
     mkdir -p "$out/share/nushell/vendor/autoload"
     cat > "$out/share/nushell/vendor/autoload/dev-shell-env.nu" <<'EOF'
-if ("ZELLIJ" in $env) and ("/etc/dev-shell-env.json" | path exists) {
+if (("ZELLIJ" in $env) or ("HERDR_PANE_ID" in $env)) and ("/etc/dev-shell-env.json" | path exists) {
   let dev = (open /etc/dev-shell-env.json)
   load-env $dev.vars
   if ("CARGO_HOME" not-in $env) {
@@ -179,6 +179,25 @@ EOF
     '';
   };
 
+  herdrLauncher = pkgs.writeShellScript "herdr-dev-launcher" ''
+    if [[ -r /etc/dev-shell-env.sh ]]; then
+      source /etc/dev-shell-env.sh
+    else
+      source ${devShellEnv}
+    fi
+    exec ${pkgs.herdr}/bin/herdr "$@"
+  '';
+
+  herdrApp = pkgs.symlinkJoin {
+    name = "herdr-dev";
+    paths = [ pkgs.herdr ];
+    nativeBuildInputs = [ pkgs.makeWrapper ];
+    postBuild = ''
+      rm -f "$out/bin/herdr"
+      makeWrapper ${herdrLauncher} "$out/bin/herdr"
+    '';
+  };
+
   vscodeDev = pkgs.symlinkJoin {
     name = "vscode-dev";
     paths = [ pkgs.vscode ];
@@ -206,5 +225,5 @@ in
     fi
   '';
 
-  environment.systemPackages = [ zoxideNu devShellNu zellijApp vscodeDev ];
+  environment.systemPackages = [ zoxideNu devShellNu zellijApp herdrApp vscodeDev ];
 }
