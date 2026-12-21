@@ -58,9 +58,9 @@ in
       # "-" = do not fail the unit if the file is missing yet
       EnvironmentFile = "-${envFile}";
       ExecStart = "${bin} serve";
-      LimitMEMLOCK = "infinity";
       LimitNOFILE = 65536;
       MemoryAccounting = true;
+      MemoryHigh = "70%";
       MemoryMax = "80%";
       TimeoutStopSec = 30;
       Restart = "on-failure";
@@ -73,6 +73,7 @@ in
     description = "yggdrasil backup (database + account models)";
     after = [ "yggdrasil.service" ];
     path = with pkgs; [
+      bash
       sqlite
       gnutar
       gzip

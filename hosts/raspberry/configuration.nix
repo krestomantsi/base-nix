@@ -117,6 +117,17 @@ in
     memoryPercent = 50;
   };
 
+  # Tune VM reclaim for zram without disk swap, and minimize microSD wear.
+  boot.kernel.sysctl = {
+    "vm.swappiness" = 100;
+    "vm.page-cluster" = 0;
+    "vm.watermark_boost_factor" = 0;
+    "vm.watermark_scale_factor" = 125;
+  };
+
+  boot.tmp.cleanOnBoot = true;
+  fileSystems."/".options = [ "noatime" ];
+
   # --------------------------------------------------- lightweight desktop --
   # Minimal TUI greeter (~2 MB RAM) launching Sway directly on TTY1 — no Xorg,
   # no GDM/LightDM, no PipeWire/PulseAudio, no Bluetooth, no desktop bloat.
@@ -182,7 +193,6 @@ in
       bat
       eza
       starship
-      nushell
       unzip
       pciutils
       usbutils
@@ -248,13 +258,18 @@ in
     enableBashIntegration = true;
   };
 
-  environment.sessionVariables = {
+  environment.variables = {
     EDITOR = "nvim";
     VISUAL = "nvim";
     GIT_EDITOR = "nvim";
   };
 
   # ------------------------------------------------------------ services ----
+  services.journald.settings.Journal = {
+    SystemMaxUse = "100M";
+    RuntimeMaxUse = "50M";
+  };
+
   services.openssh = {
     enable = true;
     settings.PermitRootLogin = "no";
@@ -268,6 +283,13 @@ in
     autoPrune = {
       enable = true;
       dates = "weekly";
+    };
+    daemon.settings = {
+      "log-driver" = "json-file";
+      "log-opts" = {
+        "max-size" = "10m";
+        "max-file" = "3";
+      };
     };
   };
 
@@ -298,11 +320,14 @@ in
 
   # --------------------------------------------------------- state version --
   # Install release of this host. Leave at the release of the first install.
-  system.stateVersion = "26.11";
+  system.stateVersion = "27.05";
 
   # ------------------------------------------------------------- nix gc -----
   nix.settings.experimental-features = [ "nix-command" ];
-  nix.settings.auto-optimise-store = true;
+  nix.optimise = {
+    automatic = true;
+    dates = [ "weekly" ];
+  };
   nix.gc = {
     automatic = true;
     dates = "weekly";
