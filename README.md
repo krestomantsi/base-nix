@@ -279,8 +279,9 @@ before rebooting** (otherwise `tuigreet` and SSH will lock you out):
 ```sh
 git clone https://github.com/krestomantsi/base-nix ~/base-nix
 sudo nixos-generate-config --show-hardware-config > ~/base-nix/hosts/raspberry/hardware-configuration.nix
-~/base-nix/hosts/raspberry/rebuild.sh
-sudo passwd nick
+# Stay root across the switch: switching removes `nixos` from /etc/passwd,
+# so a separate `sudo passwd nick` afterwards would fail.
+sudo bash -c '~/base-nix/hosts/raspberry/rebuild.sh && passwd nick'
 sudo reboot
 ```
 

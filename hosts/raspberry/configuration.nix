@@ -161,6 +161,11 @@ in
   services.speechd.enable = false;
   xdg.portal.enable = lib.mkForce false;
 
+  # Pi 5 mainline vc4 + 4K TVs can black-screen at 3840x2160@30Hz; default to 1080p@60Hz.
+  environment.etc."sway/config.d/10-output.conf".text = ''
+    output * mode 1920x1080@60Hz
+  '';
+
   fonts.packages = with pkgs; [ nerd-fonts.fira-code ];
   console.keyMap = "us";
 
