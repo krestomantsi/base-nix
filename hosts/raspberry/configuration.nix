@@ -12,7 +12,8 @@
 #   * Mainline Linux (linuxPackages_latest, 7.3+) handles BCM2712, RP1
 #     PCIe/USB/Ethernet, V3D/VC4, and Wi-Fi directly.
 #   * All desktop/media/browser/gaming GUI packages are omitted; only Sway +
-#     foot + wmenu + i3status are installed for a minimal local session.
+#     foot + wmenu + wofi + swaybg + grim/slurp + i3status are installed for a
+#     minimal local session.
 
 { config, pkgs, lib, ... }:
 
@@ -311,12 +312,17 @@ in
     enable = true;
     wrapperFeatures.gtk = false;
     xwayland.enable = false;
-    # Override defaults to drop pulseaudio/brightnessctl/grim.
+    # Override defaults to drop pulseaudio/brightnessctl while keeping
+    # lightweight Wayland utilities matching ~/base/config/sway/config.
     extraPackages = with pkgs; [
-      foot     # ultra-light Wayland terminal (Mod+Enter)
-      wmenu    # ultra-light Wayland launcher (Mod+d)
+      foot     # ultra-light Wayland terminal (Mod+Return / Mod+space)
+      wmenu    # ultra-light Wayland dmenu launcher (Mod+Shift+d)
+      wofi     # Wayland drun launcher replacing rofi (Mod+d)
+      swaybg   # wallpaper setter (replaces feh)
       swaylock
       swayidle
+      grim     # screenshots (replaces scrot)
+      slurp    # region selection for grim (replaces flameshot)
       i3status
     ];
   };
