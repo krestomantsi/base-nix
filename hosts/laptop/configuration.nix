@@ -185,21 +185,42 @@
     wrapperFeatures.gtk = true;
     xwayland.enable = true;
     extraPackages = with pkgs; [
+      # Terminal, launchers & bar
       foot
       wofi
       wmenu
       waybar
       i3status
+      # Wallpaper, lock, idle & power menu
       swaybg
       swaylock
       swayidle
-      brightnessctl
+      wlogout
+      # Audio, media & brightness
       pavucontrol
+      playerctl
+      brightnessctl
+      # Bluetooth & network trays/GUIs
+      blueman
+      networkmanagerapplet
+      # Display / monitor management
       wdisplays
+      wlr-randr
+      kanshi
+      # Notifications, clipboard & screenshots
+      mako
+      libnotify
+      cliphist
       grim
       slurp
+      # Auth prompts & icon/emoji theme
+      polkit_gnome
+      adwaita-icon-theme
     ];
   };
+
+  services.blueman.enable = true;
+  security.polkit.enable = true;
 
   xdg.portal = {
     enable = true;
@@ -216,7 +237,13 @@
   # services.displayManager.gdm.enable = true;
   # services.desktopManager.gnome.enable = true;
 
-  fonts.packages = with pkgs; [ nerd-fonts.fira-code roboto-mono cascadia-code ];
+  fonts.packages = with pkgs; [
+    nerd-fonts.fira-code
+    roboto-mono
+    cascadia-code
+    font-awesome
+    noto-fonts-color-emoji
+  ];
 
   services.xserver.xkb = {
     layout = "us";
