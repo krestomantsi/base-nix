@@ -99,6 +99,12 @@
     nvidiaBusId = "PCI:1:0:0";
   };
 
+  # Stable, colon-free symlink for the AMD iGPU KMS node. wlroots splits
+  # WLR_DRM_DEVICES on ':', so /dev/dri/by-path/pci-0000:05:00.0-card breaks.
+  services.udev.extraRules = ''
+    SUBSYSTEM=="drm", KERNEL=="card[0-9]*", KERNELS=="0000:05:00.0", DRIVERS=="amdgpu", SYMLINK+="dri/amd-igpu"
+  '';
+
   nixpkgs.config.cudaSupport = true;
 
   nix.settings = {
@@ -442,7 +448,7 @@
     ELECTRON_OZONE_PLATFORM_HINT = "auto";
     LIBVA_DRIVER_NAME = "radeonsi";
     VDPAU_DRIVER = "radeonsi";
-    WLR_DRM_DEVICES = "/dev/dri/by-path/pci-0000:05:00.0-card";
+    WLR_DRM_DEVICES = "/dev/dri/amd-igpu";
   };
 
   # ------------------------------------------------------------- gaming -----
