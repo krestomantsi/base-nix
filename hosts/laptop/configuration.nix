@@ -32,7 +32,18 @@
   boot.kernelPackages = pkgs.linuxPackages_latest;
 
   # amd-pstate in active mode = best frequency scaling on the AMD CPU.
-  boot.kernelParams = [ "amd_pstate=active" ];
+  # powersupersave enables aggressive PCIe ASPM; NVMe latency cap allows
+  # low-power PS states without breaking s2idle resume.
+  boot.kernelParams = [
+    "amd_pstate=active"
+    "pcie_aspm.policy=powersupersave"
+    "nvme_core.default_ps_max_latency_us=5500"
+  ];
+
+  # Allow NVIDIA dGPU to enter S0ix (s2idle) low-power state during suspend.
+  boot.extraModprobeConfig = ''
+    options nvidia NVreg_EnableS0ixPowerManagement=1
+  '';
 
   networking.hostName = "laptop";
 
@@ -69,14 +80,24 @@
   };
 
   # ------------------------------------------------------------- nvidia -----
-  services.xserver.videoDrivers = [ "nvidia" ];
+  # AMD iGPU drives the desktop; NVIDIA RTX 3050 Ti Mobile runs via PRIME
+  # offload with fine-grained RTD3 power management (~0 W suspended at idle).
+  services.xserver.videoDrivers = [ "amdgpu" "nvidia" ];
 
   hardware.nvidia.modesetting.enable = true;
   hardware.nvidia.powerManagement.enable = true;
-  hardware.nvidia.powerManagement.finegrained = false;
+  hardware.nvidia.powerManagement.finegrained = true;
   hardware.nvidia.open = false;
   hardware.nvidia.nvidiaSettings = true;
   hardware.nvidia.package = config.boot.kernelPackages.nvidiaPackages.stable;
+  hardware.nvidia.prime = {
+    offload = {
+      enable = true;
+      enableOffloadCmd = true; # provides `nvidia-offload`
+    };
+    amdgpuBusId = "PCI:5:0:0";
+    nvidiaBusId = "PCI:1:0:0";
+  };
 
   nixpkgs.config.cudaSupport = true;
 
@@ -89,9 +110,47 @@
 
   # ------------------------------------------------------- power / thermal ---
   powerManagement.enable = true;
-  powerManagement.powertop.enable = true;
-  services.power-profiles-daemon.enable = true;
+  powerManagement.powertop.enable = false; # replaced by TLP to avoid conflicts
+  services.power-profiles-daemon.enable = false; # conflicts with TLP
   services.thermald.enable = false; # Intel-only
+
+  services.tlp = {
+    enable = true;
+    settings = {
+      CPU_SCALING_GOVERNOR_ON_AC = "performance";
+      CPU_SCALING_GOVERNOR_ON_BAT = "powersave";
+
+      CPU_ENERGY_PERF_POLICY_ON_AC = "balance_performance";
+      CPU_ENERGY_PERF_POLICY_ON_BAT = "power";
+
+      CPU_BOOST_ON_AC = 1;
+      CPU_BOOST_ON_BAT = 0;
+
+      PLATFORM_PROFILE_ON_AC = "balanced";
+      PLATFORM_PROFILE_ON_BAT = "quiet";
+
+      # Adaptive Backlight Management on AMD Cezanne eDP panel (battery only).
+      AMDGPU_ABM_LEVEL_ON_AC = 0;
+      AMDGPU_ABM_LEVEL_ON_BAT = 3;
+
+      PCIE_ASPM_ON_AC = "default";
+      PCIE_ASPM_ON_BAT = "powersupersave";
+
+      WIFI_PWR_ON_AC = "off";
+      WIFI_PWR_ON_BAT = "on";
+
+      SOUND_POWER_SAVE_ON_AC = 0;
+      SOUND_POWER_SAVE_ON_BAT = 0; # avoid HDA/PipeWire wake pops & dropouts
+
+      RUNTIME_PM_ON_AC = "auto";
+      RUNTIME_PM_ON_BAT = "auto";
+
+      USB_AUTOSUSPEND = 1;
+
+      # Cap battery charge at 80% for longevity (Zenbook exposes end threshold only).
+      STOP_CHARGE_THRESH_BAT0 = 80;
+    };
+  };
 
   zramSwap = {
     enable = true;
@@ -102,11 +161,50 @@
   services.fwupd.enable = true;
 
   # ------------------------------------------------------------ desktop -----
-  services.xserver.enable = true;
+  # Lightweight Wayland desktop: greetd/tuigreet + Sway on the AMD iGPU.
+  # Keeps xwayland enabled for Steam/legacy apps; Xorg itself is not started.
+  services.xserver.enable = false;
 
-  # COSMIC desktop and greeter.
-  services.desktopManager.cosmic.enable = true;
-  services.displayManager.cosmic-greeter.enable = true;
+  services.greetd = {
+    enable = true;
+    useTextGreeter = true;
+    settings.default_session = {
+      command = "${lib.getExe pkgs.tuigreet} --time --remember --cmd sway";
+      user = "greeter";
+    };
+  };
+
+  programs.sway = {
+    enable = true;
+    wrapperFeatures.gtk = true;
+    xwayland.enable = true;
+    extraPackages = with pkgs; [
+      foot
+      wofi
+      wmenu
+      waybar
+      i3status
+      swaybg
+      swaylock
+      swayidle
+      brightnessctl
+      pavucontrol
+      wdisplays
+      grim
+      slurp
+    ];
+  };
+
+  xdg.portal = {
+    enable = true;
+    wlr.enable = true;
+    extraPortals = with pkgs; [ xdg-desktop-portal-gtk ];
+  };
+
+  # Previous COSMIC setup, retained for easy rollback:
+  # services.xserver.enable = true;
+  # services.desktopManager.cosmic.enable = true;
+  # services.displayManager.cosmic-greeter.enable = true;
 
   # Previous GNOME setup, retained for easy rollback:
   # services.displayManager.gdm.enable = true;
@@ -203,8 +301,10 @@
       bacon
       cargo-wizard
 
-      # GPU / monitoring (NVIDIA + battery)
+      # GPU / monitoring (AMD + NVIDIA + battery)
+      amdgpu_top
       nvtopPackages.nvidia
+      libva-utils
       vulkan-tools
       mesa-demos
       lm_sensors
@@ -330,12 +430,19 @@
     libgbm
   ];
 
-  # Zellij (terminal/multiplexer) + nvim as the editor: make every tool that shells
-  # out pick nvim, including git commit messages and $EDITOR users.
+  # Zellij (terminal/multiplexer) + nvim as the editor, Wayland + AMD iGPU
+  # defaults (keep video decode & Sway off the NVIDIA dGPU).
   environment.sessionVariables = {
     EDITOR = "nvim";
     VISUAL = "nvim";
     GIT_EDITOR = "nvim";
+    STEAM_EXTRA_COMPAT_TOOLS_PATHS = "\${HOME}/.steam/root/compatibilitytools.d";
+    NIXOS_OZONE_WL = "1";
+    MOZ_ENABLE_WAYLAND = "1";
+    ELECTRON_OZONE_PLATFORM_HINT = "auto";
+    LIBVA_DRIVER_NAME = "radeonsi";
+    VDPAU_DRIVER = "radeonsi";
+    WLR_DRM_DEVICES = "/dev/dri/by-path/pci-0000:05:00.0-card";
   };
 
   # ------------------------------------------------------------- gaming -----
@@ -347,10 +454,6 @@
   };
   programs.steam.gamescopeSession.enable = true;
   programs.gamemode.enable = true;
-  environment.sessionVariables = {
-    STEAM_EXTRA_COMPAT_TOOLS_PATHS = "\${HOME}/.steam/root/compatibilitytools.d";
-    NIXOS_OZONE_WL = "1";
-  };
 
   # ------------------------------------------------------------- nix gc -----
   nix.gc = {
