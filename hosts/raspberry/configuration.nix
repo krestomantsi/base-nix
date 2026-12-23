@@ -199,6 +199,7 @@ in
   imports = [
     ./hardware-configuration.nix
     ../common/cli.nix
+    ./services/duckdns.nix
     ./services/yggdrasil.nix
   ];
 
