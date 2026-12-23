@@ -364,7 +364,6 @@ in
       tree-sitter
       git
       gh
-      tmux
       htop
       ripgrep
       fd
@@ -375,6 +374,8 @@ in
       unzip
       pciutils
       usbutils
+      lazygit
+      ranger
     ];
   };
 
