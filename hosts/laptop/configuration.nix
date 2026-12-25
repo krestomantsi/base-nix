@@ -298,7 +298,7 @@
       neovim
       # nvim-treesitter needs the CLI to compile parsers; nvim itself is above.
       tree-sitter
-      ranger
+      yazi
       git
       gh
       btop

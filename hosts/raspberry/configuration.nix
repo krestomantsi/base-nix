@@ -375,7 +375,7 @@ in
       pciutils
       usbutils
       lazygit
-      ranger
+      yazi
     ];
   };
 
