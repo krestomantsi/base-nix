@@ -42,6 +42,7 @@ pkgs.mkShell {
     # ---- odin ----
     odinSystemRaylib
     ols
+    emscripten
     just
 
     # ---- rust ----

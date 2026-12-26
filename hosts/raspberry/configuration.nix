@@ -200,6 +200,7 @@ in
     ./hardware-configuration.nix
     ../common/cli.nix
     ./services/duckdns.nix
+    ./services/manoula.nix
     ./services/yggdrasil.nix
   ];
 
@@ -394,9 +395,10 @@ in
     zellijApp
     wl-clipboard
 
-    # Odin + yggdrasil hosting/build tools
+    # Odin + yggdrasil/manoula hosting/build tools
     odin
     ols
+    emscripten
     just
     sqlite
     curl
