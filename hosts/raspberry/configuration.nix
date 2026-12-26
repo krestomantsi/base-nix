@@ -199,6 +199,7 @@ in
   imports = [
     ./hardware-configuration.nix
     ../common/cli.nix
+    ./services/caddy.nix
     ./services/duckdns.nix
     ./services/manoula.nix
     ./services/yggdrasil.nix
@@ -251,6 +252,7 @@ in
       22   # SSH
       5151 # rust_repo (Loco server)
       5152 # yggdrasil HTTP server
+      8080 # Caddy HTTPS -> 127.0.0.1:8181 (manoula)
     ];
     trustedInterfaces = [ "tailscale0" ];
   };
