@@ -468,7 +468,10 @@ in
 
   # Native ARM64 Android container for testing ~/manoula's APK locally.
   # Kernel already has CONFIG_ANDROID_BINDER_IPC, BINDERFS, and PSI enabled.
-  virtualisation.waydroid.enable = true;
+  virtualisation.waydroid = {
+    enable = true;
+    package = pkgs.waydroid-nftables;
+  };
 
   # Docker for ~/rust_repo/docker_setup.sh (runs rust-server-instance on :5151).
   virtualisation.docker = {
