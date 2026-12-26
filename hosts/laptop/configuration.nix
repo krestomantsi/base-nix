@@ -476,6 +476,8 @@
     LIBVA_DRIVER_NAME = "radeonsi";
     VDPAU_DRIVER = "radeonsi";
     WLR_DRM_DEVICES = "/dev/dri/amd-igpu";
+    # Default remote Ollama endpoint on the Framework Strix Halo desktop (LAN).
+    OLLAMA_BASE_URL = "http://192.168.1.100:11434";
   };
 
   # ------------------------------------------------------------- gaming -----

@@ -246,6 +246,13 @@
   # ------------------------------------------------------------ services ----
   services.openssh.enable = true;
 
+  # Expose Ollama to the local LAN only (192.168.1.0/24); firewall blocks all other subnets.
+  services.strixHaloOllama = {
+    host = "0.0.0.0";
+    openFirewall = false;
+    allowedSubnets = [ "192.168.1.0/24" ];
+  };
+
   # --------------------------------------------------------- state version --
   # This value determines the NixOS release from which the default settings for
   # stateful data were taken. Leave it at the release of the first install.

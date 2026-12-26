@@ -100,7 +100,17 @@ in
     openFirewall = lib.mkOption {
       type = lib.types.bool;
       default = false;
-      description = "Open the Ollama port in the NixOS firewall.";
+      description = "Open the Ollama port globally in the NixOS firewall (prefer allowedSubnets for LAN-only access).";
+    };
+
+    allowedSubnets = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      example = [ "192.168.1.0/24" ];
+      description = ''
+        IPv4 CIDR subnets permitted to reach the Ollama TCP port through the NixOS firewall
+        without opening the port globally (used when openFirewall = false).
+      '';
     };
 
     contextLength = lib.mkOption {
@@ -215,5 +225,18 @@ in
         LimitMEMLOCK = "infinity";
       };
     };
+
+    # Restrict remote Ollama API access to explicit LAN subnets when openFirewall is false.
+    networking.firewall.extraCommands = lib.mkIf (cfg.allowedSubnets != [ ] && !cfg.openFirewall && !config.networking.nftables.enable) (
+      lib.concatMapStringsSep "\n" (cidr:
+        "iptables -w -A nixos-fw -p tcp -s ${lib.escapeShellArg cidr} --dport ${toString cfg.port} -j nixos-fw-accept"
+      ) cfg.allowedSubnets
+    );
+
+    networking.firewall.extraInputRules = lib.mkIf (cfg.allowedSubnets != [ ] && !cfg.openFirewall && config.networking.nftables.enable) (
+      lib.concatMapStringsSep "\n" (cidr:
+        "ip saddr ${cidr} tcp dport ${toString cfg.port} accept"
+      ) cfg.allowedSubnets
+    );
   };
 }
