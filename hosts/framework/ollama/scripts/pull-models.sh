@@ -142,6 +142,7 @@ TEMPLATE {{ .Prompt }}
 RENDERER qwen4
 PARSER qwen4
 PARAMETER num_ctx 500000
+PARAMETER stop "<|im_end|>"
 PARAMETER min_p 0
 PARAMETER presence_penalty 0
 PARAMETER repeat_penalty 1
