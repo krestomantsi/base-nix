@@ -26,8 +26,29 @@
 
 let
   odinSystemRaylib = import ../common/odin-system-raylib.nix { inherit pkgs; };
+  isX86_64 = pkgs.stdenv.hostPlatform.isx86_64;
+  androidPkgs = import pkgs.path {
+    system = pkgs.stdenv.hostPlatform.system;
+    config = {
+      allowUnfree = true;
+      android_sdk.accept_license = true;
+    };
+  };
+  androidSdk =
+    if isX86_64 then
+      (androidPkgs.androidenv.composeAndroidPackages {
+        buildToolsVersions = [ "34.0.0" ];
+        platformVersions = [ "34" ];
+        includeNDK = true;
+        ndkVersions = [ "27.0.12077973" ];
+        abiVersions = [ "arm64-v8a" ];
+      }).androidsdk
+    else
+      null;
+  androidHome = if isX86_64 then "${androidSdk}/libexec/android-sdk" else null;
+  androidNdkHome = if isX86_64 then "${androidHome}/ndk-bundle" else null;
 in
-pkgs.mkShell {
+pkgs.mkShell ({
   name = "odin-rust-uv";
 
   nativeBuildInputs = with pkgs; [
@@ -38,7 +59,7 @@ pkgs.mkShell {
     cmake
   ];
 
-  buildInputs = with pkgs; [
+  buildInputs = (with pkgs; [
     # ---- odin ----
     odinSystemRaylib
     ols
@@ -75,13 +96,27 @@ pkgs.mkShell {
     wayland
     libxkbcommon
     vulkan-loader
-  ];
+  ]) ++ pkgs.lib.optionals isX86_64 (with pkgs; [
+    # ---- android (x86_64 hosts only; keeps Pi closure untouched) ----
+    jdk17
+    android-tools
+    androidSdk
+    zip
+    unzip
+  ]);
 
   shellHook = ''
     export __ETC_PROFILE_DONE=1
     export __NIXOS_SET_ENVIRONMENT_DONE=1
     export CARGO_HOME="''${CARGO_HOME:-$HOME/.cargo}"
     export RUSTUP_HOME="''${RUSTUP_HOME:-$HOME/.rustup}"
+    ${pkgs.lib.optionalString isX86_64 ''
+      export ANDROID_HOME="${androidHome}"
+      export ANDROID_SDK_ROOT="${androidHome}"
+      export ANDROID_NDK_HOME="${androidNdkHome}"
+      export ANDROID_NDK_ROOT="${androidNdkHome}"
+      export ODIN_ANDROID_NDK="${androidNdkHome}"
+    ''}
     # raylib in nixpkgs is X11-only (runs through XWayland); winit/egui dlopen Wayland, xkbcommon, GL, Vulkan, and X11 helpers.
     export LD_LIBRARY_PATH="${pkgs.lib.makeLibraryPath [
       pkgs.stdenv.cc.cc.lib
@@ -107,4 +142,10 @@ pkgs.mkShell {
       echo "  rust:  $toolchain"
     fi
   '';
-}
+} // pkgs.lib.optionalAttrs isX86_64 {
+  ANDROID_HOME = androidHome;
+  ANDROID_SDK_ROOT = androidHome;
+  ANDROID_NDK_HOME = androidNdkHome;
+  ANDROID_NDK_ROOT = androidNdkHome;
+  ODIN_ANDROID_NDK = androidNdkHome;
+})
