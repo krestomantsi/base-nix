@@ -6,7 +6,7 @@
 #   2. Ensures configuration.nix imports ./services/ollama.nix (idempotent, with backup)
 #   3. Optionally writes backend / GPU memory / storage overrides cleanly
 #   4. Rebuilds NixOS via /home/nick/base-nix/hosts/framework/rebuild.sh switch
-#   5. Waits for Ollama API, pulls your selected model profile (default: inkling-2-mini:26b-a5b-iq4_NL)
+#   5. Waits for Ollama API, pulls your selected model profile (default: qwen4 Q6_K)
 #   6. Runs doctor.sh (and optionally benchmark.sh)
 set -euo pipefail
 
@@ -218,10 +218,8 @@ fi
 
 if (( DO_BENCHMARK )); then
   step "Running Benchmark"
-  if [[ "$PROFILE" == "inkling" ]] && ollama list | awk 'NR>1 {print $1}' | grep -qx 'inkling-2-mini:latest'; then
-    "$SCRIPT_DIR/benchmark.sh" --model inkling-2-mini
-  elif [[ "$PROFILE" == "qwen4" ]]; then
-    "$SCRIPT_DIR/benchmark.sh" --model qwen4:35b-a3b-q4_K_M
+  if [[ "$PROFILE" == "qwen4" ]] && ollama list | awk 'NR>1 {print $1}' | grep -qx 'qwen4:latest'; then
+    "$SCRIPT_DIR/benchmark.sh" --model qwen4
   else
     "$SCRIPT_DIR/benchmark.sh"
   fi
@@ -229,8 +227,7 @@ fi
 
 if ! grep -q 'ttm\.pages_limit=' /proc/cmdline; then
   printf '\n\033[1;33mNOTE:\033[0m Your kernel params for the %s GiB unified GPU memory unlock are now installed.\n' "$GPU_MEM_GIB"
-  printf '      - %s (~19 GB) works right now even before rebooting.\n' "$DEFAULT_MODEL"
-  printf '      - Reboot once to activate the full %s GiB GTT pool for 65–90 GB heavyweight models.\n' "$GPU_MEM_GIB"
+  printf '      - Reboot once to activate the full %s GiB GTT pool for Qwen4 Q6_K at 500k context.\n' "$GPU_MEM_GIB"
 fi
 
-printf '\nDone! Try running:\n  ollama run %s\n' "$DEFAULT_MODEL"
+printf '\nDone! Try running:\n  ollama run qwen4\n'

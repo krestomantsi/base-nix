@@ -30,8 +30,9 @@
   # the 5GbE NIC (takes effect after reboot).
   boot.kernelPackages = pkgs.linuxPackages_latest;
 
-  # amd-pstate in active mode = best frequency scaling on Zen 5.
-  boot.kernelParams = [ "amd_pstate=active" ];
+  # amd-pstate in active mode = best frequency scaling on Zen 5;
+  # iommu=pt avoids host DMA translation overhead on unified GPU memory while keeping VFIO/libvirtd working.
+  boot.kernelParams = [ "amd_pstate=active" "iommu=pt" ];
 
   networking.hostName = "framework";
 
@@ -43,7 +44,7 @@
   fileSystems."/mnt/fakedrive" = {
     device = "/dev/disk/by-uuid/87596b17-e730-4390-8625-70704a893461";
     fsType = "ext4";
-    options = [ "nofail" "x-systemd.device-timeout=10s" ];
+    options = [ "nofail" "noatime" "x-systemd.device-timeout=10s" ];
   };
 
   # --------------------------------------------------------------- time -----

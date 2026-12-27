@@ -26,23 +26,23 @@ cd ~/base-nix/hosts/framework/ollama
 # 1. Preview what will happen (optional)
 ./scripts/setup.sh --dry-run
 
-# 2. Install NixOS module, rebuild, pull inkling-2-mini:26b-a5b-iq4_NL, and run diagnostics
+# 2. Install NixOS module, rebuild, pull Qwen4-35B-A3B (Q6_K), and run diagnostics
 ./scripts/setup.sh
 
-# 3. Chat immediately
-ollama run inkling-2-mini:26b-a5b-iq4_NL
+# 3. Chat immediately (500k context alias)
+ollama run qwen4
 
 # 4. Measure actual prefill (pp) and generation (tg) tokens/sec + verify 100% GPU offload
 ./scripts/benchmark.sh
 ```
 
-> **Note on rebooting:** `inkling-2-mini:26b-a5b-iq4_NL` (~19 GB) runs at 100% GPU offload immediately after `setup.sh`. Reboot once to activate the **112 GiB** `ttm.pages_limit` kernel parameter before running 65–90 GB models (`qwen3.5:122b`, `gpt-oss:120b`, `nemotron-3.5-super`).
+> **Note on rebooting:** Reboot once after the first `setup.sh` / `rebuild.sh` to activate the **112 GiB** `ttm.pages_limit` kernel parameter so `qwen4` (`Q6_K`, ~52 GB + 500k context KV cache) runs at 100% GPU offload.
 
 ## Switching Backends (ROCm vs. Vulkan) & Comparing Speed
 
 ```bash
 # Benchmark current backend (ROCm by default)
-./scripts/benchmark.sh --model inkling-2-mini:26b-a5b-iq4_NL
+./scripts/benchmark.sh --model qwen4
 
 # Switch to Mesa RADV Vulkan and benchmark again
 ./scripts/setup.sh --backend vulkan --no-pull --benchmark
@@ -51,14 +51,11 @@ ollama run inkling-2-mini:26b-a5b-iq4_NL
 ./scripts/setup.sh --backend rocm --no-pull --benchmark
 ```
 
-## Curated Model Profiles
+## Model Profile
 
 ```bash
 ./scripts/pull-models.sh --list
-./scripts/pull-models.sh --profile speed-coding   # inkling-2-mini + flint-1.1:40b-a2b + qwen3-coder-next
-./scripts/pull-models.sh --profile flagship       # qwen3.5:122b-a10b + qwen3-coder-next (after reboot)
-./scripts/pull-models.sh --profile balanced       # inkling-2-mini + gpt-oss:120b + gemma4:26b-a4b-it-q8_0
-./scripts/pull-models.sh --profile qwen4          # qwen4:35b-a3b-q4_K_M (requires Ollama >= 0.40.21)
+./scripts/pull-models.sh --profile qwen4          # hf.co/lmstudio-community/Qwen4-35B-A3B-GGUF:Q6_K (~52 GB, 500k ctx `qwen4` alias)
 ```
 
 ## Diagnostics

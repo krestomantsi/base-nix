@@ -14,12 +14,7 @@ usage() {
 Usage: $0 [--profile NAME | --model TAG] [--list] [--force]
 
 Profiles:
-  inkling        Default: inkling-2-mini:26b-a5b-iq4_NL (~19 GB, 79.2% SWE-Bench Verified)
-  speed-coding   inkling-2-mini + flint-1.1:40b-a2b-q4_K_M + qwen3-coder-next:q4_K_M
-  flagship       qwen3.5:122b-a10b-q4_K_M + qwen3-coder-next:q4_K_M (needs 112 GiB GTT)
-  balanced       inkling-2-mini + gpt-oss:120b + gemma4:26b-a4b-it-q8_0
-  nemotron       nemotron-3.5-super:120b-a12b-q4_K_M (~90 GB, 1M ctx, vision)
-  qwen4          qwen4:35b-a3b-q4_K_M (~37 GB, requires Ollama >= 0.40.21)
+  qwen4          Default: hf.co/lmstudio-community/Qwen4-35B-A3B-GGUF:Q6_K (~52 GB, 500k ctx alias, requires Ollama >= 0.40.21)
 
 Options:
   --profile NAME   Pull all models in a curated profile (default: ${DEFAULT_PROFILE})
@@ -66,7 +61,7 @@ while (( $# > 0 )); do
       shift 2
       ;;
     --list)
-      for p in inkling speed-coding flagship balanced nemotron qwen4; do
+      for p in qwen4; do
         printf '\n[%s]\n' "$p"
         while IFS='|' read -r tag min_gtt min_ver desc; do
           [[ -z "${tag// /}" ]] && continue
@@ -136,38 +131,24 @@ while IFS='|' read -r tag min_gtt min_ver desc; do
 
   ollama pull "$tag"
 
-  # Create the ready-to-use `inkling-2-mini` alias tuned for 500k context on Strix Halo
-  # (num_batch=512 keeps compute buffer ~53 GiB so 500k context fits in 112 GiB GTT at 100% GPU;
-  # on Ollama < 0.40.19, also sets draft_num_predict=0 to bypass the DFlash tensor shape mismatch).
-  if [[ "$tag" == "inkling-2-mini:26b-a5b-iq4_NL" ]]; then
-    echo "Configuring zero-overhead alias 'inkling-2-mini' (num_ctx=500000, num_batch=512)..."
+  # Create a ready-to-use `qwen4` alias configured for 500k context with native Qwen4
+  # renderer/parser (enables thinking + tool calling instead of HF's generic template).
+  if [[ "$tag" == "hf.co/lmstudio-community/Qwen4-35B-A3B-GGUF:Q6_K" ]]; then
+    echo "Configuring zero-overhead alias 'qwen4' (Q6_K, num_ctx=500000)..."
     mf="$(mktemp)"
-    {
-      printf 'FROM %s\n' "$tag"
-      printf 'PARAMETER num_ctx 500000\n'
-      printf 'PARAMETER num_batch 512\n'
-      if ! ver_ge "$OLLAMA_VER" "0.40.19"; then
-        printf 'PARAMETER draft_num_predict 0\n'
-      fi
-    } > "$mf"
-    ollama create inkling-2-mini -f "$mf"
-    rm -f "$mf"
-  fi
-
-  # Create a ready-to-use `flint-1.1` alias unlocked to its full 262K native context (~25 GB total).
-  if [[ "$tag" == "flint-1.1:40b-a2b-q4_K_M" ]]; then
-    echo "Configuring zero-overhead alias 'flint-1.1' (num_ctx=262144)..."
-    mf="$(mktemp)"
-    printf 'FROM %s\nPARAMETER num_ctx 262144\n' "$tag" > "$mf"
-    ollama create flint-1.1 -f "$mf"
-    rm -f "$mf"
-  fi
-
-  # Create a ready-to-use `qwen4` alias configured for 500k context.
-  if [[ "$tag" == "qwen4:35b-a3b-q4_K_M" ]]; then
-    echo "Configuring zero-overhead alias 'qwen4' (num_ctx=500000)..."
-    mf="$(mktemp)"
-    printf 'FROM %s\nPARAMETER num_ctx 500000\n' "$tag" > "$mf"
+    cat > "$mf" <<EOF
+FROM ${tag}
+TEMPLATE {{ .Prompt }}
+RENDERER qwen4
+PARSER qwen4
+PARAMETER num_ctx 500000
+PARAMETER min_p 0
+PARAMETER presence_penalty 0
+PARAMETER repeat_penalty 1
+PARAMETER temperature 1
+PARAMETER top_k 20
+PARAMETER top_p 0.95
+EOF
     ollama create qwen4 -f "$mf"
     rm -f "$mf"
   fi

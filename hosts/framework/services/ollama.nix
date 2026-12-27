@@ -185,6 +185,11 @@ in
         OLLAMA_CONTEXT_LENGTH = toString cfg.contextLength;
         OLLAMA_LOAD_TIMEOUT = "15m";
         OLLAMA_IGPU_ENABLE = "1";
+      } // lib.optionalAttrs (cfg.backend == "rocm") {
+        # Ensure ROCm/HIP allows single-buffer allocations up to the unlocked GTT limit.
+        GPU_MAX_HEAP_SIZE = "100";
+        GPU_MAX_ALLOC_PERCENT = "100";
+        GPU_SINGLE_ALLOC_PERCENT = "100";
       } // lib.optionalAttrs (cfg.backend == "vulkan") {
         OLLAMA_VULKAN = "1";
       };
@@ -221,7 +226,7 @@ in
         # Use the real static `ollama` user/group cleanly with external mounts & GPU device groups.
         DynamicUser = lib.mkForce false;
         PrivateUsers = lib.mkForce false;
-        SupplementaryGroups = [ "video" ];
+        SupplementaryGroups = [ "video" "render" ];
         LimitMEMLOCK = "infinity";
       };
     };
