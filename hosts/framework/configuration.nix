@@ -14,6 +14,7 @@
       ../common/dev-terminal.nix
       ../common/cli.nix
       ../common/flatpak.nix
+      ../common/sway.nix
       # NOTE: ./vm.nix (GNOME Boxes/QEMU clipboard, shared folders, USB) is
       # intentionally *not* imported now that this runs on bare metal. Add the
       # line back if you boot this config in a VM:
@@ -93,17 +94,17 @@
   };
 
   # ------------------------------------------------------------ desktop -----
-  services.xserver.enable = true;
+  # Shared Wayland desktop stack (greetd/tuigreet + Sway + fonts + portals)
+  # lives in ../common/sway.nix.
 
-  # COSMIC desktop and greeter.
-  services.desktopManager.cosmic.enable = true;
-  services.displayManager.cosmic-greeter.enable = true;
+  # Previous COSMIC setup, retained for easy rollback:
+  # services.xserver.enable = true;
+  # services.desktopManager.cosmic.enable = true;
+  # services.displayManager.cosmic-greeter.enable = true;
 
   # Previous GNOME setup, retained for easy rollback:
   # services.displayManager.gdm.enable = true;
   # services.desktopManager.gnome.enable = true;
-
-  fonts.packages = with pkgs; [ nerd-fonts.fira-code roboto-mono cascadia-code ];
 
   services.xserver.xkb = {
     layout = "us";
@@ -221,7 +222,7 @@
     protonup-ng
     lutris
     xdg-utils
-    # COSMIC manages the desktop clipboard; these expose it to CLI tools and editors.
+    # Wayland clipboard helpers for CLI tools, editors, and Sway screenshot bindings.
     wl-clipboard # wl-copy / wl-paste in Wayland
     xclip        # legacy clients running through XWayland
     cmake
@@ -321,12 +322,15 @@
     libgbm
   ];
 
-  # Zellij (terminal/multiplexer) + nvim as the editor: make every tool that shells
-  # out pick nvim, including git commit messages and $EDITOR users.
+  # Zellij (terminal/multiplexer) + nvim as the editor, plus Wayland defaults.
   environment.sessionVariables = {
     EDITOR = "nvim";
     VISUAL = "nvim";
     GIT_EDITOR = "nvim";
+    STEAM_EXTRA_COMPAT_TOOLS_PATHS = "\${HOME}/.steam/root/compatibilitytools.d";
+    NIXOS_OZONE_WL = "1";
+    MOZ_ENABLE_WAYLAND = "1";
+    ELECTRON_OZONE_PLATFORM_HINT = "auto";
   };
 
   # ------------------------------------------------------------- gaming -----
@@ -338,10 +342,6 @@
   };
   programs.steam.gamescopeSession.enable = true;
   programs.gamemode.enable = true;
-  environment.sessionVariables = {
-    STEAM_EXTRA_COMPAT_TOOLS_PATHS = "\${HOME}/.steam/root/compatibilitytools.d";
-    NIXOS_OZONE_WL = "1";
-  };
 
   # ------------------------------------------------------------- nix gc -----
   nix.gc = {

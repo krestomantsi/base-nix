@@ -21,6 +21,7 @@
       ../common/dev-terminal.nix
       ../common/cli.nix
       ../common/flatpak.nix
+      ../common/sway.nix
     ];
 
   # --------------------------------------------------------------- boot -----
@@ -167,66 +168,8 @@
   services.fwupd.enable = true;
 
   # ------------------------------------------------------------ desktop -----
-  # Lightweight Wayland desktop: greetd/tuigreet + Sway on the AMD iGPU.
-  # Keeps xwayland enabled for Steam/legacy apps; Xorg itself is not started.
-  services.xserver.enable = false;
-
-  services.greetd = {
-    enable = true;
-    useTextGreeter = true;
-    settings.default_session = {
-      command = "${lib.getExe pkgs.tuigreet} --time --remember --cmd sway";
-      user = "greeter";
-    };
-  };
-
-  programs.sway = {
-    enable = true;
-    wrapperFeatures.gtk = true;
-    xwayland.enable = true;
-    extraPackages = with pkgs; [
-      # Terminal, launchers & bar
-      foot
-      wofi
-      wmenu
-      waybar
-      i3status
-      # Wallpaper, lock, idle & power menu
-      swaybg
-      swaylock
-      swayidle
-      wlogout
-      # Audio, media & brightness
-      pavucontrol
-      playerctl
-      brightnessctl
-      # Bluetooth & network trays/GUIs
-      blueman
-      networkmanagerapplet
-      # Display / monitor management
-      wdisplays
-      wlr-randr
-      kanshi
-      # Notifications, clipboard & screenshots
-      mako
-      libnotify
-      cliphist
-      grim
-      slurp
-      # Auth prompts & icon/emoji theme
-      polkit_gnome
-      adwaita-icon-theme
-    ];
-  };
-
-  services.blueman.enable = true;
-  security.polkit.enable = true;
-
-  xdg.portal = {
-    enable = true;
-    wlr.enable = true;
-    extraPortals = with pkgs; [ xdg-desktop-portal-gtk ];
-  };
+  # Shared Wayland desktop stack (greetd/tuigreet + Sway + fonts + portals)
+  # lives in ../common/sway.nix.
 
   # Previous COSMIC setup, retained for easy rollback:
   # services.xserver.enable = true;
@@ -236,14 +179,6 @@
   # Previous GNOME setup, retained for easy rollback:
   # services.displayManager.gdm.enable = true;
   # services.desktopManager.gnome.enable = true;
-
-  fonts.packages = with pkgs; [
-    nerd-fonts.fira-code
-    roboto-mono
-    cascadia-code
-    font-awesome
-    noto-fonts-color-emoji
-  ];
 
   services.xserver.xkb = {
     layout = "us";
@@ -371,7 +306,7 @@
     protonup-ng
     lutris
     xdg-utils
-    # COSMIC manages the desktop clipboard; these expose it to CLI tools and editors.
+    # Wayland clipboard helpers for CLI tools, editors, and Sway screenshot bindings.
     wl-clipboard # wl-copy / wl-paste in Wayland
     xclip        # legacy clients running through XWayland
     cmake
