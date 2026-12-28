@@ -59,6 +59,11 @@
   services.blueman.enable = true;
   security.polkit.enable = true;
 
+  # Unlock ~/.local/share/keyrings/login.keyring on greetd login so `gh`,
+  # git credentials, VS Code, etc. keep working under Sway.
+  services.gnome.gnome-keyring.enable = true;
+  security.pam.services.greetd.enableGnomeKeyring = true;
+
   xdg.portal = {
     enable = true;
     wlr.enable = true;
